@@ -1,4 +1,10 @@
-import { emptyAssessment, expectedAction, gapOf, type Context } from "./assessment.js";
+import {
+  emptyAssessment,
+  expectedAction,
+  gapOf,
+  isGreetingOnly,
+  type Context,
+} from "./assessment.js";
 import { guidance, neutral } from "./lesson.js";
 
 const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
@@ -78,7 +84,9 @@ export function emergencyAssessment(c: Context) {
     read(/(\d+)\s+(?:middle )?(?:elements? (?:were )?inspected|inspections?|comparisons?)/) ??
     read(/(?:inspected|checked)\s*(?:=|:)?\s*(\d+)/);
   a.evidence = [c.message.trim().slice(0, 500)].filter(Boolean);
-  if (/one by one|1 by 1|linear|sequential|every element in order/.test(s)) {
+  if (isGreetingOnly(c.message)) {
+    a.classification = "offTopic";
+  } else if (/one by one|1 by 1|linear|sequential|every element in order/.test(s)) {
     a.gap = "linear";
     a.contradiction = true;
   } else if (

@@ -4,6 +4,7 @@ import {
   expectedAction,
   explicitSolution,
   gapOf,
+  isGreetingOnly,
   isInjection,
   type Assessment,
   type Evaluate,
@@ -227,6 +228,7 @@ function buildRunAnalysis(
     }
 
     if (action === "redirect") {
+      const greeting = isGreetingOnly(msg.content);
       attempts.push({
         attemptNumber: attemptIndex,
         status: "redirect",
@@ -234,8 +236,15 @@ function buildRunAnalysis(
         understood: [],
         findings: [
           {
-            issue: "Off-topic, empty, or disallowed input",
-            whyIncorrect: "The submission did not address the Binary Search trace problem.",
+            issue:
+              greeting === "greeting"
+                ? "Greeting without a Binary Search attempt or question"
+                : greeting === "thanks"
+                  ? "Acknowledgement without a Binary Search attempt or question"
+                  : "Off-topic, empty, or disallowed input",
+            whyIncorrect: greeting
+              ? "No Binary Search reasoning or question was submitted on this turn."
+              : "The submission did not address the Binary Search trace problem.",
             howToThink:
               "Focus on tracing the sorted array using low, high, mid, array[mid], and the boundary update.",
           },
@@ -435,6 +444,7 @@ export class Runs {
     const turn = old.turnsUsed + 1;
     const text = input.action === "solution" ? "Show Solution" : input.message;
     const requested = input.action === "solution" || explicitSolution(text);
+    const greeting = !requested ? isGreetingOnly(text) : null;
     const c = {
       history: old.messages,
       turn,
@@ -444,7 +454,7 @@ export class Runs {
     };
     let a: Assessment | undefined,
       fallback = false;
-    if (!requested && text.trim() && !isInjection(text)) {
+    if (!requested && !greeting && text.trim() && !isInjection(text)) {
       const result = await this.evaluate(c);
       a = result.assessment;
       fallback = result.fallback;
@@ -454,7 +464,12 @@ export class Runs {
     const authorized = completed && action !== "correct";
     const clarification = old.clarificationUsed || action === "clarification";
     const hints = old.hintsUsed + Number(action === "hint");
-    let content = redirect;
+    let content =
+      greeting === "greeting"
+        ? "Hello! Whenever you’re ready, share how you’d start tracing Binary Search on the array, or ask a question about how it works."
+        : greeting === "thanks"
+          ? "You’re welcome! Share your next Binary Search step or question whenever you’re ready."
+          : redirect;
     if (action === "clarification") content = neutral;
     if (action === "hint" && a) content = a.message || guidance[gapOf(a)][old.hintsUsed ? 1 : 0];
     if (action === "correct")

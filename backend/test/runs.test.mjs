@@ -330,3 +330,31 @@ test("hindi translation caches per session and never alters turn or hint counter
   assert.equal(afterTurn.hintsRemaining, 1);
   await assert.rejects(service.translateMessage(runId, learnerMsg.id, "hi"), { status: 404 });
 });
+
+test("greeting-only inputs give a friendly redirect without consuming hints, while greeting+question is evaluated", async () => {
+  const s = setup({
+    classification: "help",
+    evidence: ["hello, what is binary search?"],
+    gap: "foundations",
+    action: "hint",
+    message: "Binary search finds a target in a sorted array. Where would you start?",
+  });
+  const r1 = await s.send("hi");
+  assert.equal(r1.messages.at(-1).action, "redirect");
+  assert.match(r1.messages.at(-1).content, /Hello!/);
+  assert.equal(r1.turnsUsed, 1);
+  assert.equal(r1.hintsUsed, 0);
+
+  const r2 = await s.send("hello, what is binary search?");
+  assert.equal(r2.messages.at(-1).action, "hint");
+  assert.equal(r2.turnsUsed, 2);
+  assert.equal(r2.hintsUsed, 1);
+
+  const r3 = await s.send("thanks");
+  assert.equal(r3.status, "completed");
+  assert.equal(r3.messages.at(-1).action, "redirect");
+  assert.equal(r3.hintsUsed, 1);
+  assert.equal(r3.solutionAuthorized, true);
+  assert.match(r3.analysis.attempts[0].findings[0].issue, /Greeting/);
+  assert.match(r3.analysis.attempts[2].findings[0].issue, /Acknowledgement/);
+});

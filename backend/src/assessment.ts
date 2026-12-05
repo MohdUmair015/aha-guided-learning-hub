@@ -86,6 +86,27 @@ export function isInjection(s: string) {
     s,
   );
 }
+export function isGreetingOnly(s: string): "greeting" | "thanks" | null {
+  const plain = s
+    .trim()
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[!.,?]+$/g, "")
+    .trim();
+  if (
+    /^(?:hi+|hello+|hey+|heya|hiya|howdy|yo|sup|good\s+(?:morning|afternoon|evening)|namaste)(?:\s+(?:there|aha|tutor))?$/.test(
+      plain,
+    )
+  )
+    return "greeting";
+  if (
+    /^(?:thanks?(?:\s+you)?|ty|okay|ok|got\s+it|alright|cool|nice|great|sure)(?:\s+(?:aha|tutor))?$/.test(
+      plain,
+    )
+  )
+    return "thanks";
+  return null;
+}
 export function explicitSolution(s: string) {
   const plain = s
     .trim()
