@@ -1,8 +1,17 @@
 # Aha! — AI Learning Companion
 
+**Live App:** https://aha-tutor-phi.vercel.app/  
+**Backend API:** https://aha-tutor.onrender.com/  
+**Repository:** https://github.com/MohdUmair015/aha-guided-learning-hub
+
 ## Project description
 
-Aha! is an AI learning companion that guides learners through the supplied Binary Search exercise across an **Explore → Reason → Reflect** learning journey. Learners can explain their thinking in a **Free-form answer** or enter their own steps in an interactive **Trace builder** (which starts empty and never auto-computes or reveals answers), and can **Edit & Resubmit** previous attempts without erasing history. A generative model reads their attempts, recognizes beginners, conceptual/terminology/calculation questions, and trace gaps, and responds with a brief concept-grounded explanation followed by a Socratic question. The server checks the model’s assessment against the Concept Card and enforces the three-turn limit. Each run ends with an evidence-based understanding label, a personalized **Your run at a glance** session recap, and one next step. Learners who request the solution or reach their final unsuccessful attempt can step through the remaining ranges and middle elements visually.
+Aha! is an AI learning companion that guides learners through the supplied Binary Search exercise (`[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`) across an **Explore → Reason → Reflect** learning journey.
+
+- **Explore & Concept Card**: An interactive Concept Card drawer with a visual **How the range changes** diagram (`midpoint`, `target is smaller`, `target is larger`, `target matches`) and a standalone **Ask Aha!** conversational tutor panel (right-side panel on desktop, full-height drawer on mobile) for conceptual, terminology, analogy, and calculation questions outside an active assessment.
+- **Reason (Assessed Practice)**: Learners submit up to three attempts using either **Free-form answer** or the interactive **Trace builder** (which starts empty, never auto-computes or reveals answers, and serializes learner-entered steps into the submission pipeline), and can **Edit & Resubmit** previous attempts without erasing history.
+- **Reflect (Enhanced Understanding Report)**: Completed runs automatically display the official understanding label, session statistics, an expanded **AI Mistake Analysis** (with short verbatim learner excerpts, what was understood correctly, specific gaps/mistakes, why they were incorrect, and how to think about the concept), learning progression, one personalized next step, and—when authorized—the worked solution table and animated dry run.
+- **Hindi Translation & Themes**: Every AI tutor reply, Ask Aha! response, and personalized report explanation supports on-demand **Translate to Hindi / Show English** toggling via Gemini without consuming turns or hints. Light mode is the default for first-time visitors, with a persistent Warm Charcoal dark theme toggle.
 
 ## Architecture
 
@@ -16,7 +25,20 @@ flowchart LR
   API -->|Authoritative public snapshot| UI
 ```
 
-The browser calls `GET /health`, `POST /api/runs` and `POST /api/runs/:runId/turn`. The private prompt, reference trace and evidence stay in the service. An authorized final snapshot contains the worked solution. The browser validates snapshots, renders text through React and retries the original request ID after ambiguous network failures. [API contract](src/features/tutor/API_CONTRACT.md)
+The browser calls `GET /health`, `POST /api/runs`, `POST /api/runs/:runId/turn`, `POST /api/runs/:runId/translate`, `POST /api/ask`, and `POST /api/translate`. The private prompt, reference trace and evidence stay in the service. An authorized final snapshot contains the worked solution and evidence-grounded `analysis`. The browser validates snapshots with Zod, renders text through React, caches translations, and retries the original request ID after ambiguous network failures. [API contract](src/features/tutor/API_CONTRACT.md)
+
+## Official requirement-to-implementation mapping
+
+| Requirement | Implementation | Tests |
+| --- | --- | --- |
+| Binary Search Concept Card & practice (`[3,8,12,17,23,31,38,42,56]`, target `31`) | [practice.tsx](src/features/tutor/practice.tsx), [concept-card.tsx](src/features/tutor/concept-card.tsx), [concept-diagram.tsx](src/features/tutor/concept-diagram.tsx), [lesson.ts](backend/src/lesson.ts) | [tutor.test.tsx](src/features/tutor/tutor.test.tsx), [studio.test.tsx](src/features/tutor/studio.test.tsx) |
+| Generative AI primary tutor (Gemini 3.1 Flash-Lite, structured JSON) | [provider.ts](backend/src/provider.ts), [assessment.ts](backend/src/assessment.ts) | [gemini.test.mjs](backend/test/gemini.test.mjs), [provider.test.mjs](backend/test/provider.test.mjs) |
+| 3-turn limit, 2-hint limit, 1st-turn clarification (leaves 1 hint), redirect on empty/off-topic/injection | [runs.ts](backend/src/runs.ts), [assessment.ts](backend/src/assessment.ts) | [runs.test.mjs](backend/test/runs.test.mjs) |
+| Official labels (`Demonstrated Understanding`, `Developing`, `Getting Started`) + 1 next step | [runs.ts](backend/src/runs.ts), [understanding.tsx](src/features/tutor/understanding.tsx) | [runs.test.mjs](backend/test/runs.test.mjs), [understanding.test.tsx](src/features/tutor/understanding.test.tsx) |
+| Interactive Trace builder, Edit & Resubmit, Animated dry run | [trace-builder.tsx](src/features/tutor/trace-builder.tsx), [tutor-workspace.tsx](src/features/tutor/tutor-workspace.tsx), [understanding.tsx](src/features/tutor/understanding.tsx) | [studio.test.tsx](src/features/tutor/studio.test.tsx), [understanding.test.tsx](src/features/tutor/understanding.test.tsx) |
+| Standalone Ask Aha! tutor (isolated from active runs) | [ask-aha-panel.tsx](src/features/tutor/ask-aha-panel.tsx), [app.ts](backend/src/app.ts), [provider.ts](backend/src/provider.ts) | [ask-aha-panel.test.tsx](src/features/tutor/ask-aha-panel.test.tsx), [http.test.mjs](backend/test/http.test.mjs) |
+| Hindi translation (non-turn-consuming, cached) & Enhanced Understanding Report | [runs.ts](backend/src/runs.ts), [provider.ts](backend/src/provider.ts), [understanding.tsx](src/features/tutor/understanding.tsx) | [runs.test.mjs](backend/test/runs.test.mjs), [http.test.mjs](backend/test/http.test.mjs), [understanding.test.tsx](src/features/tutor/understanding.test.tsx) |
+| Light default + Warm Charcoal dark theme | [theme.ts](src/lib/theme.ts), [theme-toggle.tsx](src/components/theme-toggle.tsx), [styles.css](src/styles.css) | [theme-toggle.test.tsx](src/components/theme-toggle.test.tsx) |
 
 ## Run locally
 
@@ -71,15 +93,17 @@ One process holds up to 1,000 runs for 30 minutes of inactivity. A restart or se
 
 ```sh
 # Repository root
-bun run test
-bun run build
+npm test -- --run
+npx tsc --noEmit
+npm run lint
+npm run build
 # Backend
 cd backend
 npm test
 npm run build
 ```
 
-The automated suites exercise tutor decisions, stable retries, cross-origin requests, provider failures, validation and the authorized walkthrough. Provider responses in these suites are mocked.
+The automated suites cover **108+ tests** (69 backend + 39 frontend) exercising tutor decisions, greeting/beginner handling, stable retries, cross-origin requests, provider failures, validation, Hindi translation, Ask Aha! isolation, Understanding Report analysis, and the authorized walkthrough. Provider responses in unit suites are mocked.
 
 ### Test live Gemini
 

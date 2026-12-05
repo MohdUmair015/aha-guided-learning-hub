@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Languages,
@@ -19,6 +19,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { tutorApi } from "./api";
+import { useHindiTranslation } from "./use-hindi-translation";
 
 export interface AskAhaMessage {
   id: string;
@@ -52,10 +53,18 @@ export function AskAhaPanel({
     history: { role: "learner" | "tutor"; content: string }[];
     message: string;
   } | null>(null);
-  const [translations, setTranslations] = useState<Record<string, string>>({});
-  const [showingHindi, setShowingHindi] = useState<Record<string, boolean>>({});
-  const [translatingId, setTranslatingId] = useState<string | null>(null);
-  const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({});
+  const translateText = useCallback(
+    async (_key: string, text: string) => (await translateFn(text, "hi")).translation,
+    [translateFn],
+  );
+  const {
+    translations,
+    showingHindi,
+    translatingKey: translatingId,
+    translateErrors,
+    toggleHindi: toggleKey,
+    reset: resetTranslations,
+  } = useHindiTranslation(translateText);
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -108,43 +117,11 @@ export function AskAhaPanel({
     await executeAsk(failedRequest.history, failedRequest.message);
   }
 
-  async function toggleHindi(message: AskAhaMessage) {
-    if (translatingId) return;
-    if (showingHindi[message.id]) {
-      setShowingHindi((prev) => ({ ...prev, [message.id]: false }));
-      return;
-    }
-    if (translations[message.id]) {
-      setShowingHindi((prev) => ({ ...prev, [message.id]: true }));
-      return;
-    }
-    setTranslatingId(message.id);
-    setTranslateErrors((prev) => {
-      const next = { ...prev };
-      delete next[message.id];
-      return next;
-    });
-    try {
-      const res = await translateFn(message.content, "hi");
-      setTranslations((prev) => ({ ...prev, [message.id]: res.translation }));
-      setShowingHindi((prev) => ({ ...prev, [message.id]: true }));
-    } catch {
-      setTranslateErrors((prev) => ({
-        ...prev,
-        [message.id]: "Hindi translation is unavailable right now.",
-      }));
-    } finally {
-      setTranslatingId(null);
-    }
-  }
-
   function clearConversation() {
     setMessages([]);
     setError(null);
     setFailedRequest(null);
-    setTranslations({});
-    setShowingHindi({});
-    setTranslateErrors({});
+    resetTranslations();
   }
 
   return (
@@ -243,7 +220,7 @@ export function AskAhaPanel({
                       variant="quiet"
                       disabled={translatingId === msg.id}
                       aria-pressed={Boolean(showingHindi[msg.id])}
-                      onClick={() => void toggleHindi(msg)}
+                      onClick={() => void toggleKey(msg.id, msg.content)}
                     >
                       <Languages className="size-3.5" aria-hidden="true" />
                       {translatingId === msg.id

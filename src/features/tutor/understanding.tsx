@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PracticeArray } from "./practice";
 import { ArrowRight, Check, Languages, Lightbulb, Sprout, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { tutorApi } from "./api";
 import type { RunState, WorkedSolution } from "./types";
+import { useHindiTranslation } from "./use-hindi-translation";
 
 export function SolutionTable({ solution }: { solution: WorkedSolution }) {
   return (
@@ -146,50 +147,25 @@ export function Understanding({
   translateFn?: typeof tutorApi.translateText;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [translations, setTranslations] = useState<Record<string, string>>({});
-  const [showingHindi, setShowingHindi] = useState<Record<string, boolean>>({});
-  const [translatingKey, setTranslatingKey] = useState<string | null>(null);
-  const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({});
+  const translateText = useCallback(
+    async (_key: string, text: string) => (await translateFn(text, "hi")).translation,
+    [translateFn],
+  );
+  const {
+    translations,
+    showingHindi,
+    translatingKey,
+    translateErrors,
+    toggleHindi,
+    reset: resetTranslations,
+  } = useHindiTranslation(translateText);
 
   useEffect(() => {
     if (run.status === "completed") heading.current?.focus();
-    setTranslations({});
-    setShowingHindi({});
-    setTranslatingKey(null);
-    setTranslateErrors({});
-  }, [run.status, run.runId]);
+    resetTranslations();
+  }, [run.status, run.runId, resetTranslations]);
 
   if (run.status !== "completed" || !run.summary) return null;
-
-  async function toggleHindi(key: string, text: string) {
-    if (translatingKey) return;
-    if (showingHindi[key]) {
-      setShowingHindi((prev) => ({ ...prev, [key]: false }));
-      return;
-    }
-    if (translations[key]) {
-      setShowingHindi((prev) => ({ ...prev, [key]: true }));
-      return;
-    }
-    setTranslatingKey(key);
-    setTranslateErrors((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-    try {
-      const res = await translateFn(text, "hi");
-      setTranslations((prev) => ({ ...prev, [key]: res.translation }));
-      setShowingHindi((prev) => ({ ...prev, [key]: true }));
-    } catch {
-      setTranslateErrors((prev) => ({
-        ...prev,
-        [key]: "Hindi translation is unavailable right now.",
-      }));
-    } finally {
-      setTranslatingKey(null);
-    }
-  }
 
   function renderTranslateControl(key: string, text: string) {
     return (

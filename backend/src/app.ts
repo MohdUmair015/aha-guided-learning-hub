@@ -124,6 +124,9 @@ export function createApp(
   });
   app.post("/api/translate", async (req, res) => {
     const body = translateTextBody.parse(req.body);
+    if (isInjection(body.text)) {
+      throw new HttpError(400, "Invalid translation text.");
+    }
     if (!translateText) throw new ProviderError("Translation service is unavailable.");
     const translation = await translateText(body.text);
     res.json({ language: body.language, translation });

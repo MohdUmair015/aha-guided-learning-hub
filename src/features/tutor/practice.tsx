@@ -1,5 +1,5 @@
 import type { SolutionIteration } from "./types";
-export const practiceArray = [3, 8, 12, 17, 23, 31, 38, 42, 56] as const;
+const practiceArray = [3, 8, 12, 17, 23, 31, 38, 42, 56] as const;
 export function PracticeArray({
   step,
   foundIndex,
