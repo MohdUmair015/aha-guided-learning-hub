@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PracticeArray } from "./practice";
-import { ArrowRight, Check, Sprout, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, Lightbulb, Sprout, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RunState, WorkedSolution } from "./types";
 
@@ -169,6 +169,37 @@ export function Understanding({
         {run.summary.label}
       </h2>
       <p className="text-sm leading-7 text-muted-foreground">{run.summary.explanation}</p>
+      {run.turnsUsed > 0 && (
+        <section className="mt-5" aria-labelledby="recap-heading">
+          <h3 id="recap-heading" className="text-sm font-semibold">
+            Your run at a glance
+          </h3>
+          <ol className="recap-journey" aria-label="Attempts and hints">
+            {run.messages
+              .flatMap((message, position) => {
+                if (message.role !== "learner") return [];
+                const reply = run.messages[position + 1];
+                const action = reply?.role === "tutor" ? reply.action : undefined;
+                return [{ id: message.id, action, fallback: reply?.fallback }];
+              })
+              .map(({ id, action, fallback }, index) => (
+                <li key={id}>
+                  <span className="font-medium">Attempt {index + 1}</span>
+                  {action === "hint" && (
+                    <span>
+                      <Lightbulb className="size-3.5" aria-hidden="true" />{" "}
+                      {fallback ? "Fallback hint" : "Hint received"}
+                    </span>
+                  )}
+                  {action === "clarification" && <span>Clarification</span>}
+                  {action === "redirect" && <span>Redirected</span>}
+                  {action === "correct" && <span>Trace complete</span>}
+                  {(action === "finish" || action === "solution") && <span>Solution revealed</span>}
+                </li>
+              ))}
+          </ol>
+        </section>
+      )}
       {run.solutionAuthorized && run.solution && <SolutionTable solution={run.solution} />}
       <div className="mt-6 border-l-2 border-primary pl-4">
         <h4 className="text-xs font-semibold flex gap-2 items-center">

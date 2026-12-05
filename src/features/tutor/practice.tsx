@@ -56,16 +56,16 @@ const requirements = [
 export function Practice() {
   return (
     <aside aria-labelledby="practice-title" className="practice">
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <h2 id="practice-title" className="section-title text-base">
+      <div className="practice-header">
+        <h2 id="practice-title" className="practice-heading">
           Binary Search
         </h2>
-        <span className="rounded-md bg-sage text-primary px-2 py-1 text-xs">
+        <span className="practice-target">
           Target <strong>31</strong>
         </span>
       </div>
       <PracticeArray />
-      <p className="mt-3 text-sm">Explain how Binary Search locates the target.</p>
+      <p className="practice-prompt">Explain how Binary Search locates the target.</p>
       <details className="mt-2">
         <summary className="cursor-pointer text-sm font-medium text-primary">
           What to include

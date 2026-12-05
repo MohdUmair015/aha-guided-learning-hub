@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ConceptCard } from "@/features/tutor/concept-card";
+import { LearningJourney } from "@/features/tutor/learning-journey";
 import { TutorWorkspace } from "@/features/tutor/tutor-workspace";
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -54,7 +56,10 @@ function Index() {
         <a href="/" aria-label="Aha! home" className="brand">
           Aha<span className="italic">!</span>
         </a>
-        {(begun || Preview) && <ConceptCard />}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {(begun || Preview) && <ConceptCard />}
+          <ThemeToggle />
+        </div>
       </header>
       <main id="learning">
         {begun || Preview ? (
@@ -68,6 +73,7 @@ function Index() {
           </div>
         ) : (
           <section className="py-16 sm:py-24 max-w-xl mx-auto gentle-enter">
+            <LearningJourney current="Explore" />
             <h1 className="editorial-title">
               Your AI <span className="text-primary italic">Learning Companion.</span>
             </h1>

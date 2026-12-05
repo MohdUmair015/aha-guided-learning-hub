@@ -1,4 +1,5 @@
 import { BookOpen, ArrowUpRight } from "lucide-react";
+import { ConceptDiagram } from "./concept-diagram";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -66,6 +67,7 @@ export function ConceptCard({ compact = false }: { compact?: boolean }) {
           collection. Instead of checking every element one by one, it repeatedly divides the search
           range into two halves.
         </p>
+        <ConceptDiagram />
         <h3 className="font-semibold text-sm mt-8 mb-5">For an array sorted in ascending order</h3>
         <ol className="space-y-5">
           {steps.map((step, i) => (
