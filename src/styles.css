@@ -120,21 +120,29 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: oklch(0.22 0.025 154);
-  --foreground: oklch(0.94 0.017 90);
-  --card: oklch(0.265 0.026 153);
+  --background: #1b1b19;
+  --foreground: #eeece5;
+  --card: #272724;
+  --card-foreground: var(--foreground);
   --popover: var(--card);
-  --primary: oklch(0.83 0.057 141);
-  --primary-foreground: oklch(0.235 0.032 153);
-  --sage: oklch(0.36 0.044 149);
-  --warm: oklch(0.293 0.022 130);
-  --warning: oklch(0.83 0.085 77);
-  --muted-foreground: oklch(0.74 0.03 136);
-  --destructive: oklch(0.73 0.147 28);
+  --popover-foreground: var(--foreground);
+  --primary: #c4d3b5;
+  --primary-foreground: #20251b;
+  --sage: #353d30;
+  --warm: #30302c;
+  --warning: #e0b370;
+  --secondary: var(--sage);
+  --secondary-foreground: var(--primary);
+  --muted: var(--warm);
+  --muted-foreground: #aba9a0;
+  --accent: var(--sage);
+  --accent-foreground: var(--primary);
+  --destructive: #e07a6e;
   --destructive-foreground: var(--primary-foreground);
-  --border: oklch(0.415 0.035 145);
-  --input: oklch(0.545 0.038 139);
-  --shadow-tutor: 0 8px 32px oklch(0.14 0.02 157 / 0.28);
+  --border: #3c3c37;
+  --input: #3c3c37;
+  --ring: var(--primary);
+  --shadow-tutor: 0 8px 32px rgb(0 0 0 / 0.32);
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -143,6 +151,10 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+}
+
+[data-theme="dark"] :is(.composer, input.bg-card) {
+  background-color: #1b1b19;
 }
 
 .theme-toggle .theme-sun,
