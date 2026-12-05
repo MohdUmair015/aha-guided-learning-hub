@@ -7,6 +7,10 @@ export function useTutor() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  const [translations, setTranslations] = useState<Record<string, string>>({});
+  const [showingHindi, setShowingHindi] = useState<Record<string, boolean>>({});
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
+  const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({});
   const busy = useRef(false);
   const currentRun = useRef<RunState | null>(null);
   const failedOperation = useRef<(() => Promise<void>) | null>(null);
@@ -69,11 +73,58 @@ export function useTutor() {
     setRun(null);
     setError(null);
     setConnected(false);
+    setTranslations({});
+    setShowingHindi({});
+    setTranslatingId(null);
+    setTranslateErrors({});
     failedOperation.current = null;
     createId.current = null;
     void execute(async () => {
       await ensureRun();
     });
   };
-  return { run, pending, error, connected, submit, retry, startNewRun };
+  const toggleHindi = async (messageId: string) => {
+    const active = currentRun.current;
+    if (!active || translatingId) return;
+    if (showingHindi[messageId]) {
+      setShowingHindi((prev) => ({ ...prev, [messageId]: false }));
+      return;
+    }
+    if (translations[messageId]) {
+      setShowingHindi((prev) => ({ ...prev, [messageId]: true }));
+      return;
+    }
+    setTranslatingId(messageId);
+    setTranslateErrors((prev) => {
+      const next = { ...prev };
+      delete next[messageId];
+      return next;
+    });
+    try {
+      const res = await tutorApi.translateMessage(active.runId, messageId, "hi");
+      setTranslations((prev) => ({ ...prev, [messageId]: res.translation }));
+      setShowingHindi((prev) => ({ ...prev, [messageId]: true }));
+    } catch {
+      setTranslateErrors((prev) => ({
+        ...prev,
+        [messageId]: "Hindi translation is unavailable right now.",
+      }));
+    } finally {
+      setTranslatingId(null);
+    }
+  };
+  return {
+    run,
+    pending,
+    error,
+    connected,
+    submit,
+    retry,
+    startNewRun,
+    translations,
+    showingHindi,
+    translatingId,
+    translateErrors,
+    toggleHindi,
+  };
 }

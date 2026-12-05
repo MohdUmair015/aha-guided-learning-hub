@@ -112,3 +112,39 @@ it("clears active playback and the authorized solution when Start New Run resets
     vi.useRealTimers();
   }
 });
+
+it("renders expandable evidence-grounded learning analysis when present", () => {
+  const withAnalysis = parseRunState({
+    ...state,
+    analysis: {
+      understood: ["Identified the initial search boundaries covering the full array."],
+      attempts: [
+        {
+          attemptNumber: 1,
+          status: "partial",
+          evidence: ["low = 0, high = 8"],
+          findings: [
+            {
+              issue: "Missing or incorrect midpoint calculation",
+              whyIncorrect:
+                "The middle index is floor((low + high) / 2); using another position does not split the range in half.",
+            },
+          ],
+        },
+      ],
+      progression: "Progressed across 1 attempt, establishing an initial piece of the trace.",
+    },
+  });
+  render(<Understanding run={withAnalysis} onNewRun={vi.fn()} pending={false} />);
+  const details = screen.getByText("Detailed learning analysis");
+  expect(details).toBeVisible();
+  fireEvent.click(details);
+  expect(
+    screen.getByText("Identified the initial search boundaries covering the full array."),
+  ).toBeVisible();
+  expect(screen.getByText(/“low = 0, high = 8”/)).toBeVisible();
+  expect(screen.getByText(/Missing or incorrect midpoint calculation:/)).toBeVisible();
+  expect(
+    screen.getByText("Progressed across 1 attempt, establishing an initial piece of the trace."),
+  ).toBeVisible();
+});

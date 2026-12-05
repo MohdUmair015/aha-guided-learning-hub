@@ -39,6 +39,17 @@ export interface UnderstandingSummary {
   explanation: string;
   nextStep: string;
 }
+export interface AttemptAnalysis {
+  attemptNumber: number;
+  status: "correct" | "partial" | "misconception" | "help" | "redirect" | "solution";
+  evidence: string[];
+  findings: { issue: string; whyIncorrect: string }[];
+}
+export interface RunAnalysis {
+  understood: string[];
+  attempts: AttemptAnalysis[];
+  progression: string;
+}
 export interface RunState {
   runId: string;
   status: "active" | "completed";
@@ -52,6 +63,7 @@ export interface RunState {
   solutionAuthorized: boolean;
   summary?: UnderstandingSummary | undefined;
   solution?: WorkedSolution | undefined;
+  analysis?: RunAnalysis | undefined;
 }
 export type TurnInput =
   | { action: "attempt"; message: string; requestId: string }
@@ -97,6 +109,20 @@ export const runSchema = z
         ),
         finalIndex: index,
         inspectedCount: z.number().int().positive(),
+      })
+      .optional(),
+    analysis: z
+      .object({
+        understood: z.array(z.string()),
+        attempts: z.array(
+          z.object({
+            attemptNumber: z.number().int().positive(),
+            status: z.enum(["correct", "partial", "misconception", "help", "redirect", "solution"]),
+            evidence: z.array(z.string()),
+            findings: z.array(z.object({ issue: z.string(), whyIncorrect: z.string() })),
+          }),
+        ),
+        progression: z.string(),
       })
       .optional(),
   })

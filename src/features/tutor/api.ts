@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { parseRunState, type RunState, type TurnInput } from "./types";
 
 const baseUrl = (import.meta.env["VITE_API_BASE_URL"] as string | undefined)
@@ -70,10 +71,22 @@ async function readRun(path: string, body: unknown): Promise<RunState> {
     );
   }
 }
+const translationResultSchema = z.object({
+  messageId: z.string().min(1),
+  language: z.literal("hi"),
+  translation: z.string().min(1),
+});
 export const tutorApi = {
   createRun: (requestId: string) => readRun("/api/runs", { requestId }),
   submitTurn: (runId: string, input: TurnInput) =>
     readRun(`/api/runs/${encodeURIComponent(runId)}/turn`, input),
+  translateMessage: async (runId: string, messageId: string, language: "hi" = "hi") => {
+    const result = await request(`/api/runs/${encodeURIComponent(runId)}/translate`, "POST", {
+      messageId,
+      language,
+    });
+    return translationResultSchema.parse(result);
+  },
   health: async () => {
     await request("/health", "GET");
   },

@@ -339,6 +339,88 @@ export function geminiEvaluator(
   );
 }
 
+export type Translate = (text: string) => Promise<string>;
+const translationSchema = z.strictObject({ translation: z.string().min(1).max(2000) });
+const geminiTranslationSchema = z.toJSONSchema(translationSchema, {
+  override: ({ jsonSchema }) => {
+    delete jsonSchema.minLength;
+    delete jsonSchema.maxLength;
+  },
+});
+delete geminiTranslationSchema.$schema;
+
+const translationPrompt = `You are a faithful translator. Translate the provided Binary Search tutor message from English into clear, natural Hindi (Devanagari script).
+Preserve technical terms (such as Binary Search, low, high, mid, array[mid], index, target) and any numbers accurately.
+Translate ONLY the provided message. Do NOT add new explanations, hints, clues, or worked answers.
+Return only JSON with the key "translation".`;
+
+export function geminiTranslator(
+  key: string,
+  model: string,
+  request: typeof fetch = fetch,
+  timeoutMs = 12000,
+): Translate {
+  const id = model.replace(/^models\//, "");
+  if (!/^gemini-[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(id))
+    throw new ProviderError("AI_MODEL must contain a Gemini Developer API model ID.");
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + id + ":generateContent";
+  return async (text: string) => {
+    let response: Response;
+    try {
+      response = await request(url, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: translationPrompt }] },
+          contents: [{ role: "user", parts: [{ text }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseJsonSchema: geminiTranslationSchema,
+            maxOutputTokens: 1024,
+          },
+        }),
+      });
+    } catch {
+      throw new ProviderError("Translation service is temporarily unavailable.");
+    }
+    if (!response.ok) {
+      await handleGeminiHttpError(response);
+      throw new ProviderError("Translation service is temporarily unavailable.");
+    }
+    try {
+      const body = await response.json();
+      const reply = geminiEnvelope.parse(body);
+      const candidate = reply.candidates?.[0];
+      if (
+        reply.promptFeedback?.blockReason ||
+        ["SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "RECITATION"].includes(
+          candidate?.finishReason ?? "",
+        ) ||
+        candidate?.finishReason !== "STOP"
+      )
+        throw new ProviderError("Could not translate this response.");
+      const raw =
+        candidate.content?.parts
+          .filter((part) => !part.thought)
+          .map((part) => part.text ?? "")
+          .join("") ?? "";
+      return translationSchema.parse(JSON.parse(raw)).translation.trim();
+    } catch (err) {
+      if (err instanceof ProviderError) throw err;
+      throw new ProviderError("Could not translate this response.");
+    }
+  };
+}
+
+export function configuredTranslator(env: NodeJS.ProcessEnv): Translate | undefined {
+  const model = env.AI_MODEL?.trim();
+  const key = env.GEMINI_API_KEY?.trim();
+  if (key && model) return geminiTranslator(key, model);
+  return undefined;
+}
+
 export function configuredEvaluator(env: NodeJS.ProcessEnv): Evaluate {
   const model = env.AI_MODEL?.trim();
   if (!model) throw new ProviderError("Set AI_MODEL on the backend.");

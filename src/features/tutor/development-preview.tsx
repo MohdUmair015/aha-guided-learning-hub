@@ -124,6 +124,11 @@ function fixture(mode: Mode): ReturnType<typeof useTutor> {
     submit: () => {},
     retry: () => {},
     startNewRun: () => {},
+    translations: {},
+    showingHindi: {},
+    translatingId: null,
+    translateErrors: {},
+    toggleHindi: async () => {},
   };
 }
 export function DevelopmentPreview() {

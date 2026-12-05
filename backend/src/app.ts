@@ -3,6 +3,10 @@ import { z } from "zod";
 import { Runs, HttpError } from "./runs.js";
 import { ProviderError } from "./provider.js";
 const requestId = z.string().uuid();
+const translateBody = z.strictObject({
+  messageId: z.string().min(1).max(64),
+  language: z.literal("hi"),
+});
 const turnBody = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("attempt"), message: z.string().max(4000), requestId }),
   z.strictObject({ action: z.literal("solution"), requestId }),
@@ -67,6 +71,16 @@ export function createApp(runs: Runs, origins: string[], renderProxy = false) {
   });
   app.post("/api/runs/:id/turn", async (req, res) => {
     res.json(await runs.turn(z.string().uuid().parse(req.params.id), turnBody.parse(req.body)));
+  });
+  app.post("/api/runs/:id/translate", async (req, res) => {
+    const body = translateBody.parse(req.body);
+    res.json(
+      await runs.translateMessage(
+        z.string().uuid().parse(req.params.id),
+        body.messageId,
+        body.language,
+      ),
+    );
   });
   const errors: ErrorRequestHandler = (err, _req, res, _next) => {
     if (err instanceof HttpError) res.status(err.status).json({ error: err.message });

@@ -200,6 +200,79 @@ export function Understanding({
           </ol>
         </section>
       )}
+      {run.analysis && (
+        <details className="mt-5 border-t pt-4">
+          <summary className="cursor-pointer text-sm font-semibold text-primary">
+            Detailed learning analysis
+          </summary>
+          <div className="mt-4 space-y-4 text-xs leading-6">
+            {run.analysis.understood.length > 0 && (
+              <section aria-labelledby="analysis-understood-heading">
+                <h4 id="analysis-understood-heading" className="font-semibold text-sm mb-1.5">
+                  What you understood
+                </h4>
+                <ul className="list-disc pl-5 space-y-1">
+                  {run.analysis.understood.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {run.analysis.attempts.length > 0 && (
+              <section aria-labelledby="analysis-attempts-heading">
+                <h4 id="analysis-attempts-heading" className="font-semibold text-sm mb-2">
+                  Attempt-by-attempt diagnosis
+                </h4>
+                <div className="space-y-3">
+                  {run.analysis.attempts.map((entry) => (
+                    <div key={entry.attemptNumber} className="rounded-md border p-3 bg-background">
+                      <p className="font-semibold">
+                        Attempt {entry.attemptNumber} ·{" "}
+                        {entry.status === "correct"
+                          ? "Complete & accurate"
+                          : entry.status === "help"
+                            ? "Guidance requested"
+                            : entry.status === "misconception"
+                              ? "Misconception identified"
+                              : entry.status === "redirect"
+                                ? "Off-topic / invalid"
+                                : entry.status === "solution"
+                                  ? "Solution requested"
+                                  : "Partial reasoning"}
+                      </p>
+                      {entry.evidence.length > 0 && (
+                        <p className="mt-1 text-muted-foreground">
+                          Evidence: {entry.evidence.map((quote) => `“${quote}”`).join(" · ")}
+                        </p>
+                      )}
+                      {entry.findings.length > 0 ? (
+                        <ul className="mt-2 space-y-1.5">
+                          {entry.findings.map((finding, idx) => (
+                            <li key={idx}>
+                              <span className="font-medium">{finding.issue}:</span>{" "}
+                              {finding.whyIncorrect}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-primary">
+                          No mistakes or missing reasoning identified.
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+            <section aria-labelledby="analysis-progression-heading">
+              <h4 id="analysis-progression-heading" className="font-semibold text-sm mb-1">
+                How your reasoning progressed
+              </h4>
+              <p className="text-muted-foreground">{run.analysis.progression}</p>
+            </section>
+          </div>
+        </details>
+      )}
       {run.solutionAuthorized && run.solution && <SolutionTable solution={run.solution} />}
       <div className="mt-6 border-l-2 border-primary pl-4">
         <h4 className="text-xs font-semibold flex gap-2 items-center">

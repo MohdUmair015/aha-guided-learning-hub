@@ -153,3 +153,59 @@ describe("attempt revision", () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Ask Aha! and Hindi translation", () => {
+  it("retains independent Ask Aha! draft and submits through the normal turn flow", () => {
+    const { submit } = setup();
+    type("Your thinking", "My written trace");
+    click("Ask Aha!");
+    expect(screen.getByLabelText("Ask Aha! about Binary Search")).toHaveValue("");
+    type("Ask Aha! about Binary Search", "Why do we need low and high?");
+    click("Free-form answer");
+    expect(screen.getByLabelText("Your thinking")).toHaveValue("My written trace");
+    click("Ask Aha!");
+    expect(screen.getByLabelText("Ask Aha! about Binary Search")).toHaveValue(
+      "Why do we need low and high?",
+    );
+    click("Submit Attempt");
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      "attempt",
+      "Why do we need low and high?",
+      expect.any(Function),
+    );
+  });
+
+  it("toggles Hindi translation beneath tutor messages and preserves English on error", () => {
+    const toggleHindi = vi.fn();
+    const tutor = {
+      run: initialRun,
+      pending: false,
+      error: null,
+      connected: true,
+      submit: vi.fn(),
+      retry: vi.fn(),
+      startNewRun: vi.fn(),
+      translations: { two: "खोज सीमा के बारे में सोचें।" },
+      showingHindi: { two: true },
+      translatingId: null,
+      translateErrors: {},
+      toggleHindi,
+    };
+    const { rerender } = render(<TutorWorkspaceView tutor={tutor} />);
+    expect(screen.getByText("खोज सीमा के बारे में सोचें।")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Show English" }));
+    expect(toggleHindi).toHaveBeenCalledWith("two");
+
+    rerender(
+      <TutorWorkspaceView
+        tutor={{
+          ...tutor,
+          showingHindi: { two: false },
+          translateErrors: { two: "Hindi translation is unavailable right now." },
+        }}
+      />,
+    );
+    expect(screen.getByText("Think about the search range.")).toBeVisible();
+    expect(screen.getByText("Hindi translation is unavailable right now.")).toBeVisible();
+  });
+});

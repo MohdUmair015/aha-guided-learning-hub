@@ -91,3 +91,17 @@ test("quota protection throttles API traffic while health stays available", asyn
   assert.ok(limited.headers.has("retry-after"));
   assert.equal((await request("/health")).status, 200);
 });
+test("translate endpoint validates input and returns 404 for unknown message", async (t) => {
+  const { post } = await api(t);
+  const created = await (await post("/api/runs", { requestId: randomUUID() })).json();
+  assert.equal(
+    (await post(`/api/runs/${created.runId}/translate`, { messageId: "missing", language: "fr" }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await post(`/api/runs/${created.runId}/translate`, { messageId: "missing", language: "hi" }))
+      .status,
+    404,
+  );
+});

@@ -271,4 +271,62 @@ test("three-turn beginner to conceptual why to partial trace completes with Gett
   assert.equal(r.turnsUsed, 3);
   assert.equal(r.hintsUsed, 2);
   assert.match(r.summary.explanation, /initial boundaries/i);
+  assert.equal(r.analysis.attempts.length, 3);
+  assert.ok(r.analysis.understood.some((u) => /initial search boundaries/i.test(u)));
+  assert.ok(r.analysis.attempts[2].evidence.includes(t3));
+});
+
+test("mistake analysis produces no invented mistakes for correct answers and tracks early completion", async () => {
+  const s1 = setup(good(official));
+  const r1 = await s1.send(official);
+  assert.equal(r1.analysis.attempts.length, 1);
+  assert.equal(r1.analysis.attempts[0].status, "correct");
+  assert.deepEqual(r1.analysis.attempts[0].findings, []);
+  assert.ok(r1.analysis.understood.length >= 4);
+
+  const s2 = setup(wrong, good(official));
+  await s2.send(linear);
+  const r2 = await s2.send(official);
+  assert.equal(r2.analysis.attempts.length, 2);
+  assert.equal(r2.analysis.attempts[0].status, "misconception");
+  assert.match(r2.analysis.attempts[0].findings[0].issue, /linear/i);
+  assert.equal(r2.analysis.attempts[1].status, "correct");
+  assert.deepEqual(r2.analysis.attempts[1].findings, []);
+  assert.match(r2.analysis.progression, /attempt 2/i);
+});
+
+test("hindi translation caches per session and never alters turn or hint counters", async () => {
+  let translateCalls = 0;
+  const service = new Runs(
+    async () => ({
+      assessment: {
+        ...emptyAssessment(),
+        gap: "bounds",
+        evidence: [partial],
+        message: "Which two indices mark the start and end?",
+      },
+      fallback: false,
+    }),
+    Date.now,
+    30 * 60_000,
+    1000,
+    async (text) => {
+      translateCalls++;
+      assert.equal(text, "Which two indices mark the start and end?");
+      return "कौन से दो index शुरुआत और अंत को चिह्नित करते हैं?";
+    },
+  );
+  const { runId } = service.create(randomUUID());
+  const afterTurn = await service.turn(runId, attempt(partial));
+  const tutorMsg = afterTurn.messages.at(-1);
+  const learnerMsg = afterTurn.messages.at(-2);
+
+  const first = await service.translateMessage(runId, tutorMsg.id, "hi");
+  const second = await service.translateMessage(runId, tutorMsg.id, "hi");
+  assert.equal(translateCalls, 1);
+  assert.equal(first.translation, second.translation);
+  assert.equal(afterTurn.turnsUsed, 1);
+  assert.equal(afterTurn.hintsUsed, 1);
+  assert.equal(afterTurn.hintsRemaining, 1);
+  await assert.rejects(service.translateMessage(runId, learnerMsg.id, "hi"), { status: 404 });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Languages,
   ArrowUpRight,
   Sprout,
   Lightbulb,
@@ -23,11 +24,38 @@ export function TutorWorkspace() {
   const tutor = useTutor();
   return <TutorWorkspaceView tutor={tutor} />;
 }
-export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTutor> }) {
-  const { run, pending, error, connected, submit, retry, startNewRun } = tutor;
+export function TutorWorkspaceView({
+  tutor,
+}: {
+  tutor: Pick<
+    ReturnType<typeof useTutor>,
+    "run" | "pending" | "error" | "connected" | "submit" | "retry" | "startNewRun"
+  > &
+    Partial<
+      Pick<
+        ReturnType<typeof useTutor>,
+        "translations" | "showingHindi" | "translatingId" | "translateErrors" | "toggleHindi"
+      >
+    >;
+}) {
+  const {
+    run,
+    pending,
+    error,
+    connected,
+    submit,
+    retry,
+    startNewRun,
+    translations,
+    showingHindi,
+    translatingId,
+    translateErrors,
+    toggleHindi,
+  } = tutor;
   const [draft, setDraft] = useState("");
+  const [askDraft, setAskDraft] = useState("");
   const [trace, setTrace] = useState(emptyTrace);
-  const [mode, setMode] = useState<"written" | "trace">("written");
+  const [mode, setMode] = useState<"written" | "trace" | "ask">("written");
   const [revision, setRevision] = useState<{ messageId: string; text: string } | null>(null);
   const [confirmSolution, setConfirmSolution] = useState(false);
   const log = useRef<HTMLDivElement>(null);
@@ -49,6 +77,7 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
   }, [revision?.messageId]);
   function resetRun() {
     setDraft("");
+    setAskDraft("");
     setTrace(emptyTrace());
     setRevision(null);
     setMode("written");
@@ -57,10 +86,17 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
   }
 
   const sendAttempt = () => {
-    const answer = revision ? revision.text : mode === "trace" ? serializeTrace(trace) : draft;
+    const answer = revision
+      ? revision.text
+      : mode === "trace"
+        ? serializeTrace(trace)
+        : mode === "ask"
+          ? askDraft
+          : draft;
     submit("attempt", answer, () => {
       if (revision) setRevision(null);
       else if (mode === "trace") setTrace(emptyTrace());
+      else if (mode === "ask") setAskDraft("");
       else setDraft("");
       input.current?.focus();
     });
@@ -187,10 +223,38 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
                           : "tutor-message whitespace-pre-wrap break-words"
                       }
                     >
-                      {message.content || (
-                        <span className="italic text-muted-foreground">Empty attempt</span>
-                      )}
+                      {message.role === "tutor" &&
+                      showingHindi?.[message.id] &&
+                      translations?.[message.id]
+                        ? translations[message.id]
+                        : message.content || (
+                            <span className="italic text-muted-foreground">Empty attempt</span>
+                          )}
                     </div>
+                    {message.role === "tutor" && toggleHindi && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="quiet"
+                          disabled={translatingId === message.id}
+                          onClick={() => toggleHindi(message.id)}
+                          aria-pressed={Boolean(showingHindi?.[message.id])}
+                        >
+                          <Languages className="size-3.5" aria-hidden="true" />
+                          {translatingId === message.id
+                            ? "Translating…"
+                            : showingHindi?.[message.id]
+                              ? "Show English"
+                              : "Translate to Hindi"}
+                        </Button>
+                        {translateErrors?.[message.id] && (
+                          <span className="text-xs text-muted-foreground">
+                            {translateErrors[message.id]}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
                 {pending && (
@@ -246,26 +310,52 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
                     >
                       Trace builder
                     </Button>
+                    <Button
+                      type="button"
+                      variant="quiet"
+                      size="sm"
+                      aria-pressed={mode === "ask"}
+                      disabled={pending}
+                      onClick={() => setMode("ask")}
+                    >
+                      Ask Aha!
+                    </Button>
                   </div>
                 )}
-                {revision || mode === "written" ? (
+                {revision || mode === "written" || mode === "ask" ? (
                   <>
                     <label htmlFor="learner-response" className="text-sm font-medium block mb-2">
-                      {revision ? "Revise your answer" : "Your thinking"}
+                      {revision
+                        ? "Revise your answer"
+                        : mode === "ask"
+                          ? "Ask Aha! about Binary Search"
+                          : "Your thinking"}
                     </label>
+                    {!revision && mode === "ask" && (
+                      <p className="text-xs text-muted-foreground mb-2">
+                        Ask about terminology, calculations, or where to start. Questions count
+                        toward your 3-attempt allowance.
+                      </p>
+                    )}
                     <Textarea
                       ref={input}
                       id="learner-response"
                       aria-describedby={revision ? "revision-note" : undefined}
                       className="composer"
-                      placeholder="I would start by…"
-                      value={revision ? revision.text : draft}
+                      placeholder={
+                        mode === "ask" && !revision
+                          ? "Why do we need low and high, or how is mid calculated?"
+                          : "I would start by…"
+                      }
+                      value={revision ? revision.text : mode === "ask" ? askDraft : draft}
                       maxLength={4000}
                       disabled={pending || Boolean(error)}
                       onChange={(event) =>
                         revision
                           ? setRevision({ ...revision, text: event.target.value })
-                          : setDraft(event.target.value)
+                          : mode === "ask"
+                            ? setAskDraft(event.target.value)
+                            : setDraft(event.target.value)
                       }
                     />
                   </>

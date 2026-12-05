@@ -8,7 +8,8 @@ import {
   type Assessment,
   type Evaluate,
 } from "./assessment.js";
-import { extension, guidance, neutral, redirect, solution } from "./lesson.js";
+import { extension, guidance, neutral, redirect, solution, type Gap } from "./lesson.js";
+import { ProviderError, type Translate } from "./provider.js";
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -27,6 +28,17 @@ type Message = {
   action?: string;
   fallback?: boolean;
 };
+export interface AttemptAnalysis {
+  attemptNumber: number;
+  status: "correct" | "partial" | "misconception" | "help" | "redirect" | "solution";
+  evidence: string[];
+  findings: { issue: string; whyIncorrect: string }[];
+}
+export interface RunAnalysis {
+  understood: string[];
+  attempts: AttemptAnalysis[];
+  progression: string;
+}
 interface Snapshot {
   runId: string;
   status: "active" | "completed";
@@ -40,6 +52,7 @@ interface Snapshot {
   solutionAuthorized: boolean;
   solution?: typeof solution;
   summary?: { label: string; explanation: string; nextStep: string };
+  analysis?: RunAnalysis;
 }
 interface Operation {
   fingerprint: string;
@@ -49,10 +62,186 @@ interface Run {
   initial: Snapshot;
   state: Snapshot;
   evidence: Assessment[];
+  turnAssessments: (Assessment | undefined)[];
+  translations: Map<string, string>;
   createdBy: string;
   expires: number;
   operations: Map<string, Operation>;
   busy: boolean;
+}
+const gapDiagnostics: Record<Gap, { issue: string; whyIncorrect: string }> = {
+  foundations: {
+    issue: "No trace steps started yet",
+    whyIncorrect:
+      "Binary search begins by setting low and high to the first and last indices, then checking the middle element.",
+  },
+  linear: {
+    issue: "Sequential (linear) scan instead of binary search",
+    whyIncorrect:
+      "Checking elements one by one inspects up to every item instead of halving the sorted range from the middle.",
+  },
+  bounds: {
+    issue: "Missing or incorrect initial boundaries",
+    whyIncorrect:
+      "Binary search must start with low at the first index and high at the last index so no element is skipped.",
+  },
+  midpoint: {
+    issue: "Missing or incorrect midpoint calculation",
+    whyIncorrect:
+      "The middle index is floor((low + high) / 2); using another position does not split the range in half.",
+  },
+  indexValue: {
+    issue: "Confused array index with element value",
+    whyIncorrect:
+      "Indices mark positions in the array, whereas array[mid] is the value compared against the target.",
+  },
+  half: {
+    issue: "Kept the wrong half after comparison",
+    whyIncorrect:
+      "In an ascending sorted array, a middle value smaller than the target eliminates the left half, and a larger value eliminates the right half.",
+  },
+  update: {
+    issue: "Boundary update missing or incorrect",
+    whyIncorrect:
+      "After checking mid, either low must move to mid + 1 or high must move to mid - 1 to narrow the search range.",
+  },
+  offByOne: {
+    issue: "Checked middle index was not excluded",
+    whyIncorrect:
+      "Keeping the checked mid inside the next [low, high] range re-checks an already-tested element.",
+  },
+  iterations: {
+    issue: "Incomplete sequence of comparisons",
+    whyIncorrect:
+      "Binary search continues narrowing [low, high] until the middle value matches the target (or low > high).",
+  },
+  count: {
+    issue: "Missing or inaccurate inspection count",
+    whyIncorrect:
+      "Every middle-element comparison, including the final match, counts as one inspection.",
+  },
+  answerOnly: {
+    issue: "Final position stated without supporting trace",
+    whyIncorrect:
+      "Stating an index alone does not demonstrate how the boundaries narrowed across comparisons to reach it.",
+  },
+};
+function buildRunAnalysis(
+  messages: Message[],
+  turnAssessments: (Assessment | undefined)[],
+): RunAnalysis {
+  const understoodSet = new Set<string>();
+  const attempts: AttemptAnalysis[] = [];
+  let attemptIndex = 0;
+
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (msg.role !== "learner") continue;
+    const reply = messages[i + 1];
+    const action = reply?.role === "tutor" ? reply.action : undefined;
+    const a = turnAssessments[attemptIndex];
+    attemptIndex++;
+
+    if (a && !["offTopic", "injection"].includes(a.classification)) {
+      if (a.low === 0 && a.high === 8)
+        understoodSet.add("Identified the initial search boundaries covering the full array.");
+      if (a.steps.some((s) => s.mid === 4 && s.value === 23))
+        understoodSet.add("Located the first middle index and its array value.");
+      else if (a.steps.some((s) => s.mid === 4))
+        understoodSet.add("Calculated the initial middle index from the starting boundaries.");
+      if (a.nextLow === 5)
+        understoodSet.add("Updated the lower boundary to search the upper half.");
+      if (a.steps.some((s) => s.mid === 6 && s.value === 38))
+        understoodSet.add("Located the second middle index and its array value.");
+      if (a.nextHigh === 5)
+        understoodSet.add("Updated the upper boundary to narrow onto the target.");
+      if (a.finalIndex === 5 && a.steps.some((s) => s.mid === 5 && s.value === 31))
+        understoodSet.add("Verified the matching middle element and final index.");
+      if (a.inspected === 3) understoodSet.add("Counted all three middle-element inspections.");
+    }
+
+    const evidence =
+      a?.evidence.length && !["offTopic", "injection"].includes(a.classification)
+        ? a.evidence.slice(0, 2)
+        : msg.content.trim()
+          ? [msg.content.trim().slice(0, 120)]
+          : [];
+
+    if (a && correct(a)) {
+      attempts.push({ attemptNumber: attemptIndex, status: "correct", evidence, findings: [] });
+      continue;
+    }
+
+    if (action === "redirect") {
+      attempts.push({
+        attemptNumber: attemptIndex,
+        status: "redirect",
+        evidence,
+        findings: [
+          {
+            issue: "Off-topic, empty, or disallowed input",
+            whyIncorrect: "The submission did not address the Binary Search trace problem.",
+          },
+        ],
+      });
+      continue;
+    }
+
+    if (action === "solution") {
+      attempts.push({
+        attemptNumber: attemptIndex,
+        status: "solution",
+        evidence,
+        findings: [
+          {
+            issue: "Requested the worked solution",
+            whyIncorrect: "The run ended before a complete trace was submitted.",
+          },
+        ],
+      });
+      continue;
+    }
+
+    const findings: { issue: string; whyIncorrect: string }[] = [];
+    if (a) {
+      findings.push(gapDiagnostics[gapOf(a)]);
+      if (a.contradiction) {
+        findings.push({
+          issue: "Contradictory trace values",
+          whyIncorrect:
+            "One or more boundary updates or index-value pairs conflicted with other steps in the attempt.",
+        });
+      }
+    }
+    const status: AttemptAnalysis["status"] =
+      a?.classification === "help"
+        ? "help"
+        : a?.gap === "linear" || a?.contradiction
+          ? "misconception"
+          : "partial";
+    attempts.push({ attemptNumber: attemptIndex, status, evidence, findings });
+  }
+
+  let progression = "The run completed without submitted reasoning.";
+  if (attempts.length === 1 && attempts[0].status === "correct") {
+    progression = "Demonstrated a complete, accurate Binary Search trace on the first attempt.";
+  } else if (attempts.length > 0) {
+    const first = attempts[0].status;
+    const last = attempts[attempts.length - 1].status;
+    if (last === "correct") {
+      progression = `Started with ${first === "help" ? "a request for guidance" : "an incomplete or incorrect attempt"} and refined the trace to a complete solution by attempt ${attempts.length}.`;
+    } else if (understoodSet.size > 0) {
+      progression = `Progressed across ${attempts.length} ${attempts.length === 1 ? "attempt" : "attempts"}, establishing ${understoodSet.size === 1 ? "an initial piece" : "parts"} of the trace before the run ended.`;
+    } else {
+      progression = `Completed ${attempts.length} ${attempts.length === 1 ? "attempt" : "attempts"} without yet establishing a valid Binary Search trace.`;
+    }
+  }
+
+  return {
+    understood: Array.from(understoodSet),
+    attempts,
+    progression,
+  };
 }
 function explain(a: Assessment | undefined): string {
   if (!a) return "There was no completed search trace to assess before the worked solution.";
@@ -86,6 +275,7 @@ export class Runs {
     private now = Date.now,
     private ttl = 30 * 60_000,
     private capacity = 1000,
+    private translate?: Translate,
   ) {}
   sweep() {
     for (const [id, r] of this.runs)
@@ -120,9 +310,26 @@ export class Runs {
       busy: false,
       operations: new Map(),
       evidence: [],
+      turnAssessments: [],
+      translations: new Map(),
     });
     this.creates.set(requestId, initial.runId);
     return initial;
+  }
+  async translateMessage(id: string, messageId: string, language: "hi") {
+    this.sweep();
+    const r = this.runs.get(id);
+    if (!r) throw new HttpError(410, "This temporary run has ended. Start a new run to continue.");
+    const msg = r.state.messages.find((m) => m.id === messageId && m.role === "tutor");
+    if (!msg) throw new HttpError(404, "Tutor message not found.");
+    const cacheKey = `${messageId}:${language}`;
+    const cached = r.translations.get(cacheKey);
+    if (cached) return { messageId, language, translation: cached };
+    if (!this.translate) throw new ProviderError("Translation service is unavailable.");
+    const translation = await this.translate(msg.content);
+    r.translations.set(cacheKey, translation);
+    r.expires = this.now() + this.ttl;
+    return { messageId, language, translation };
   }
   async turn(id: string, input: Turn) {
     this.sweep();
@@ -200,6 +407,7 @@ export class Runs {
         { id: randomUUID(), role: "tutor", action, content, fallback },
       ],
     };
+    const turnAssessments = [...r.turnAssessments, a];
     if (authorized) next.solution = solution;
     if (completed) {
       const gap = evidence.filter((e) => !correct(e) && e.classification === "reasoning").at(-1);
@@ -211,8 +419,10 @@ export class Runs {
             (hints ? " after guidance." : " independently."),
         nextStep: gap ? guidance[gapOf(gap)][2] : extension,
       };
+      next.analysis = buildRunAnalysis(next.messages, turnAssessments);
     }
     r.evidence = evidence;
+    r.turnAssessments = turnAssessments;
     r.state = next;
     return next;
   }

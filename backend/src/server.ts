@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createApp } from "./app.js";
-import { configuredEvaluator } from "./provider.js";
+import { configuredEvaluator, configuredTranslator } from "./provider.js";
 import { Runs } from "./runs.js";
 const cfg = z
   .object({
@@ -12,6 +12,12 @@ if (!cfg.success) throw new Error("Check ALLOWED_ORIGINS and PORT.");
 const origins = cfg.data.ALLOWED_ORIGINS.split(",").map((value) => value.trim());
 if (!origins.every((s) => /^https?:\/\//.test(s) && new URL(s).origin === s))
   throw new Error("ALLOWED_ORIGINS must list exact HTTP(S) origins.");
-const runs = new Runs(configuredEvaluator(process.env));
+const runs = new Runs(
+  configuredEvaluator(process.env),
+  undefined,
+  undefined,
+  undefined,
+  configuredTranslator(process.env),
+);
 setInterval(() => runs.sweep(), 60000).unref();
 createApp(runs, origins, process.env.RENDER === "true").listen(cfg.data.PORT, "0.0.0.0");
