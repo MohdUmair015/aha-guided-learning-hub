@@ -32,7 +32,8 @@ export interface AttemptAnalysis {
   attemptNumber: number;
   status: "correct" | "partial" | "misconception" | "help" | "redirect" | "solution";
   evidence: string[];
-  findings: { issue: string; whyIncorrect: string }[];
+  understood: string[];
+  findings: { issue: string; whyIncorrect: string; howToThink: string }[];
 }
 export interface RunAnalysis {
   understood: string[];
@@ -69,61 +70,83 @@ interface Run {
   operations: Map<string, Operation>;
   busy: boolean;
 }
-const gapDiagnostics: Record<Gap, { issue: string; whyIncorrect: string }> = {
+const gapDiagnostics: Record<Gap, { issue: string; whyIncorrect: string; howToThink: string }> = {
   foundations: {
     issue: "No trace steps started yet",
     whyIncorrect:
       "Binary search begins by setting low and high to the first and last indices, then checking the middle element.",
+    howToThink:
+      "Start by marking low = 0 and high = length - 1, then find mid = floor((low + high) / 2) to inspect the middle value.",
   },
   linear: {
     issue: "Sequential (linear) scan instead of binary search",
     whyIncorrect:
       "Checking elements one by one inspects up to every item instead of halving the sorted range from the middle.",
+    howToThink:
+      "Because the array is sorted, check the middle element first so each comparison eliminates half of the remaining range.",
   },
   bounds: {
     issue: "Missing or incorrect initial boundaries",
     whyIncorrect:
       "Binary search must start with low at the first index and high at the last index so no element is skipped.",
+    howToThink:
+      "Use zero-based indices: low starts at 0 and high starts at the last index of the array.",
   },
   midpoint: {
     issue: "Missing or incorrect midpoint calculation",
     whyIncorrect:
       "The middle index is floor((low + high) / 2); using another position does not split the range in half.",
+    howToThink:
+      "Add the current low and high indices, divide by two, and round down to locate mid.",
   },
   indexValue: {
     issue: "Confused array index with element value",
     whyIncorrect:
       "Indices mark positions in the array, whereas array[mid] is the value compared against the target.",
+    howToThink:
+      "Separate position (mid) from value (array[mid]): compute mid from low and high, then compare array[mid] with target.",
   },
   half: {
     issue: "Kept the wrong half after comparison",
     whyIncorrect:
       "In an ascending sorted array, a middle value smaller than the target eliminates the left half, and a larger value eliminates the right half.",
+    howToThink:
+      "If array[mid] < target, the target can only be to the right (low = mid + 1); if array[mid] > target, it can only be to the left (high = mid - 1).",
   },
   update: {
     issue: "Boundary update missing or incorrect",
     whyIncorrect:
       "After checking mid, either low must move to mid + 1 or high must move to mid - 1 to narrow the search range.",
+    howToThink:
+      "Keep one boundary fixed and move the other just past mid based on whether target is greater or smaller than array[mid].",
   },
   offByOne: {
     issue: "Checked middle index was not excluded",
     whyIncorrect:
       "Keeping the checked mid inside the next [low, high] range re-checks an already-tested element.",
+    howToThink:
+      "Since array[mid] did not match target, always move to mid + 1 or mid - 1 so mid is excluded.",
   },
   iterations: {
     issue: "Incomplete sequence of comparisons",
     whyIncorrect:
       "Binary search continues narrowing [low, high] until the middle value matches the target (or low > high).",
+    howToThink:
+      "Repeat the midpoint calculation and boundary update for each new [low, high] range until array[mid] equals target.",
   },
   count: {
     issue: "Missing or inaccurate inspection count",
     whyIncorrect:
       "Every middle-element comparison, including the final match, counts as one inspection.",
+    howToThink:
+      "Count each comparison row in your trace, including the final step where array[mid] matches target.",
   },
   answerOnly: {
     issue: "Final position stated without supporting trace",
     whyIncorrect:
       "Stating an index alone does not demonstrate how the boundaries narrowed across comparisons to reach it.",
+    howToThink:
+      "Show each [low, high] range, its mid index, array[mid], and the boundary decision that leads to the final index.",
   },
 };
 function buildRunAnalysis(
@@ -142,22 +165,47 @@ function buildRunAnalysis(
     const a = turnAssessments[attemptIndex];
     attemptIndex++;
 
+    const attemptUnderstood: string[] = [];
     if (a && !["offTopic", "injection"].includes(a.classification)) {
-      if (a.low === 0 && a.high === 8)
-        understoodSet.add("Identified the initial search boundaries covering the full array.");
-      if (a.steps.some((s) => s.mid === 4 && s.value === 23))
-        understoodSet.add("Located the first middle index and its array value.");
-      else if (a.steps.some((s) => s.mid === 4))
-        understoodSet.add("Calculated the initial middle index from the starting boundaries.");
-      if (a.nextLow === 5)
-        understoodSet.add("Updated the lower boundary to search the upper half.");
-      if (a.steps.some((s) => s.mid === 6 && s.value === 38))
-        understoodSet.add("Located the second middle index and its array value.");
-      if (a.nextHigh === 5)
-        understoodSet.add("Updated the upper boundary to narrow onto the target.");
-      if (a.finalIndex === 5 && a.steps.some((s) => s.mid === 5 && s.value === 31))
-        understoodSet.add("Verified the matching middle element and final index.");
-      if (a.inspected === 3) understoodSet.add("Counted all three middle-element inspections.");
+      if (a.low === 0 && a.high === 8) {
+        const item = "Identified the initial search boundaries covering the full array.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      }
+      if (a.steps.some((s) => s.mid === 4 && s.value === 23)) {
+        const item = "Located the first middle index and its array value.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      } else if (a.steps.some((s) => s.mid === 4)) {
+        const item = "Calculated the initial middle index from the starting boundaries.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      }
+      if (a.nextLow === 5) {
+        const item = "Updated the lower boundary to search the upper half.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      }
+      if (a.steps.some((s) => s.mid === 6 && s.value === 38)) {
+        const item = "Located the second middle index and its array value.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      }
+      if (a.nextHigh === 5) {
+        const item = "Updated the upper boundary to narrow onto the target.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      }
+      if (a.finalIndex === 5 && a.steps.some((s) => s.mid === 5 && s.value === 31)) {
+        const item = "Verified the matching middle element and final index.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      }
+      if (a.inspected === 3) {
+        const item = "Counted all three middle-element inspections.";
+        understoodSet.add(item);
+        attemptUnderstood.push(item);
+      }
     }
 
     const evidence =
@@ -168,7 +216,13 @@ function buildRunAnalysis(
           : [];
 
     if (a && correct(a)) {
-      attempts.push({ attemptNumber: attemptIndex, status: "correct", evidence, findings: [] });
+      attempts.push({
+        attemptNumber: attemptIndex,
+        status: "correct",
+        evidence,
+        understood: attemptUnderstood,
+        findings: [],
+      });
       continue;
     }
 
@@ -177,10 +231,13 @@ function buildRunAnalysis(
         attemptNumber: attemptIndex,
         status: "redirect",
         evidence,
+        understood: [],
         findings: [
           {
             issue: "Off-topic, empty, or disallowed input",
             whyIncorrect: "The submission did not address the Binary Search trace problem.",
+            howToThink:
+              "Focus on tracing the sorted array using low, high, mid, array[mid], and the boundary update.",
           },
         ],
       });
@@ -192,17 +249,20 @@ function buildRunAnalysis(
         attemptNumber: attemptIndex,
         status: "solution",
         evidence,
+        understood: attemptUnderstood,
         findings: [
           {
             issue: "Requested the worked solution",
             whyIncorrect: "The run ended before a complete trace was submitted.",
+            howToThink:
+              "Review each step of the worked solution to see how low, high, and mid narrow the search range.",
           },
         ],
       });
       continue;
     }
 
-    const findings: { issue: string; whyIncorrect: string }[] = [];
+    const findings: { issue: string; whyIncorrect: string; howToThink: string }[] = [];
     if (a) {
       findings.push(gapDiagnostics[gapOf(a)]);
       if (a.contradiction) {
@@ -210,6 +270,8 @@ function buildRunAnalysis(
           issue: "Contradictory trace values",
           whyIncorrect:
             "One or more boundary updates or index-value pairs conflicted with other steps in the attempt.",
+          howToThink:
+            "Double-check that every array[mid] matches the index mid and each new range strictly narrows the previous one.",
         });
       }
     }
@@ -219,7 +281,13 @@ function buildRunAnalysis(
         : a?.gap === "linear" || a?.contradiction
           ? "misconception"
           : "partial";
-    attempts.push({ attemptNumber: attemptIndex, status, evidence, findings });
+    attempts.push({
+      attemptNumber: attemptIndex,
+      status,
+      evidence,
+      understood: attemptUnderstood,
+      findings,
+    });
   }
 
   let progression = "The run completed without submitted reasoning.";
@@ -315,6 +383,11 @@ export class Runs {
     });
     this.creates.set(requestId, initial.runId);
     return initial;
+  }
+  isInProgress(id: string) {
+    this.sweep();
+    const r = this.runs.get(id);
+    return Boolean(r && r.state.status === "active" && r.state.turnsUsed > 0);
   }
   async translateMessage(id: string, messageId: string, language: "hi") {
     this.sweep();

@@ -4,6 +4,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ConceptCard } from "@/features/tutor/concept-card";
+import { AskAhaPanel } from "@/features/tutor/ask-aha-panel";
 import { LearningJourney } from "@/features/tutor/learning-journey";
 import { TutorWorkspace } from "@/features/tutor/tutor-workspace";
 export const Route = createFileRoute("/")({
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/")({
 });
 function Index() {
   const [begun, setBegun] = useState(false);
+  const [assessmentInProgress, setAssessmentInProgress] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (begun) workspace.current?.focus();
@@ -57,6 +59,7 @@ function Index() {
           Aha<span className="italic">!</span>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
+          <AskAhaPanel assessmentInProgress={assessmentInProgress} />
           {(begun || Preview) && <ConceptCard />}
           <ThemeToggle />
         </div>
@@ -69,7 +72,11 @@ function Index() {
             aria-label="Binary Search learning workspace"
             className="py-4 sm:py-8"
           >
-            {Preview ? <Preview /> : <TutorWorkspace />}
+            {Preview ? (
+              <Preview />
+            ) : (
+              <TutorWorkspace onAssessmentActiveChange={setAssessmentInProgress} />
+            )}
           </div>
         ) : (
           <section className="py-16 sm:py-24 max-w-xl mx-auto gentle-enter">

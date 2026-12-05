@@ -76,6 +76,13 @@ const translationResultSchema = z.object({
   language: z.literal("hi"),
   translation: z.string().min(1),
 });
+const textTranslationResultSchema = z.object({
+  language: z.literal("hi"),
+  translation: z.string().min(1),
+});
+const askResultSchema = z.object({
+  reply: z.string().min(1),
+});
 export const tutorApi = {
   createRun: (requestId: string) => readRun("/api/runs", { requestId }),
   submitTurn: (runId: string, input: TurnInput) =>
@@ -86,6 +93,18 @@ export const tutorApi = {
       language,
     });
     return translationResultSchema.parse(result);
+  },
+  translateText: async (text: string, language: "hi" = "hi") => {
+    const result = await request("/api/translate", "POST", { text, language });
+    return textTranslationResultSchema.parse(result);
+  },
+  askAha: async (input: {
+    runId?: string;
+    history: { role: "learner" | "tutor"; content: string }[];
+    message: string;
+  }) => {
+    const result = await request("/api/ask", "POST", input);
+    return askResultSchema.parse(result);
   },
   health: async () => {
     await request("/health", "GET");

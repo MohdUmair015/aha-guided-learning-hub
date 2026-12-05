@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { PracticeArray } from "./practice";
-import { ArrowRight, Check, Lightbulb, Sprout, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, Languages, Lightbulb, Sprout, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { tutorApi } from "./api";
 import type { RunState, WorkedSolution } from "./types";
 
 export function SolutionTable({ solution }: { solution: WorkedSolution }) {
@@ -137,16 +138,84 @@ export function Understanding({
   run,
   onNewRun,
   pending,
+  translateFn = tutorApi.translateText,
 }: {
   run: RunState;
   onNewRun: () => void;
   pending: boolean;
+  translateFn?: typeof tutorApi.translateText;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const [translations, setTranslations] = useState<Record<string, string>>({});
+  const [showingHindi, setShowingHindi] = useState<Record<string, boolean>>({});
+  const [translatingKey, setTranslatingKey] = useState<string | null>(null);
+  const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({});
+
   useEffect(() => {
     if (run.status === "completed") heading.current?.focus();
+    setTranslations({});
+    setShowingHindi({});
+    setTranslatingKey(null);
+    setTranslateErrors({});
   }, [run.status, run.runId]);
+
   if (run.status !== "completed" || !run.summary) return null;
+
+  async function toggleHindi(key: string, text: string) {
+    if (translatingKey) return;
+    if (showingHindi[key]) {
+      setShowingHindi((prev) => ({ ...prev, [key]: false }));
+      return;
+    }
+    if (translations[key]) {
+      setShowingHindi((prev) => ({ ...prev, [key]: true }));
+      return;
+    }
+    setTranslatingKey(key);
+    setTranslateErrors((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    try {
+      const res = await translateFn(text, "hi");
+      setTranslations((prev) => ({ ...prev, [key]: res.translation }));
+      setShowingHindi((prev) => ({ ...prev, [key]: true }));
+    } catch {
+      setTranslateErrors((prev) => ({
+        ...prev,
+        [key]: "Hindi translation is unavailable right now.",
+      }));
+    } finally {
+      setTranslatingKey(null);
+    }
+  }
+
+  function renderTranslateControl(key: string, text: string) {
+    return (
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="quiet"
+          disabled={translatingKey === key}
+          aria-pressed={Boolean(showingHindi[key])}
+          onClick={() => void toggleHindi(key, text)}
+        >
+          <Languages className="size-3.5" aria-hidden="true" />
+          {translatingKey === key
+            ? "Translating…"
+            : showingHindi[key]
+              ? "Show English"
+              : "Translate to Hindi"}
+        </Button>
+        {translateErrors[key] && (
+          <span className="text-xs text-muted-foreground">{translateErrors[key]}</span>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 gentle-enter">
       <div className="size-11 rounded-full bg-sage text-primary flex items-center justify-center mb-5">
@@ -168,7 +237,31 @@ export function Understanding({
       >
         {run.summary.label}
       </h2>
-      <p className="text-sm leading-7 text-muted-foreground">{run.summary.explanation}</p>
+      <p className="text-sm leading-7 text-muted-foreground">
+        {showingHindi["explanation"] && translations["explanation"]
+          ? translations["explanation"]
+          : run.summary.explanation}
+      </p>
+      {renderTranslateControl("explanation", run.summary.explanation)}
+
+      <dl
+        className="mt-5 grid grid-cols-3 gap-2 rounded-md border bg-background p-3 text-xs"
+        aria-label="Session statistics"
+      >
+        <div>
+          <dt className="text-muted-foreground">Attempts used</dt>
+          <dd className="font-semibold text-sm mt-0.5">{run.turnsUsed} of 3</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Hints used</dt>
+          <dd className="font-semibold text-sm mt-0.5">{run.hintsUsed}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Solution revealed</dt>
+          <dd className="font-semibold text-sm mt-0.5">{run.solutionAuthorized ? "Yes" : "No"}</dd>
+        </div>
+      </dl>
+
       {run.turnsUsed > 0 && (
         <section className="mt-5" aria-labelledby="recap-heading">
           <h3 id="recap-heading" className="text-sm font-semibold">
@@ -201,77 +294,93 @@ export function Understanding({
         </section>
       )}
       {run.analysis && (
-        <details className="mt-5 border-t pt-4">
-          <summary className="cursor-pointer text-sm font-semibold text-primary">
-            Detailed learning analysis
-          </summary>
-          <div className="mt-4 space-y-4 text-xs leading-6">
-            {run.analysis.understood.length > 0 && (
-              <section aria-labelledby="analysis-understood-heading">
-                <h4 id="analysis-understood-heading" className="font-semibold text-sm mb-1.5">
-                  What you understood
-                </h4>
-                <ul className="list-disc pl-5 space-y-1">
-                  {run.analysis.understood.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {run.analysis.attempts.length > 0 && (
-              <section aria-labelledby="analysis-attempts-heading">
-                <h4 id="analysis-attempts-heading" className="font-semibold text-sm mb-2">
-                  Attempt-by-attempt diagnosis
-                </h4>
-                <div className="space-y-3">
-                  {run.analysis.attempts.map((entry) => (
-                    <div key={entry.attemptNumber} className="rounded-md border p-3 bg-background">
-                      <p className="font-semibold">
-                        Attempt {entry.attemptNumber} ·{" "}
-                        {entry.status === "correct"
-                          ? "Complete & accurate"
-                          : entry.status === "help"
-                            ? "Guidance requested"
-                            : entry.status === "misconception"
-                              ? "Misconception identified"
-                              : entry.status === "redirect"
-                                ? "Off-topic / invalid"
-                                : entry.status === "solution"
-                                  ? "Solution requested"
-                                  : "Partial reasoning"}
-                      </p>
-                      {entry.evidence.length > 0 && (
-                        <p className="mt-1 text-muted-foreground">
-                          Evidence: {entry.evidence.map((quote) => `“${quote}”`).join(" · ")}
-                        </p>
-                      )}
-                      {entry.findings.length > 0 ? (
-                        <ul className="mt-2 space-y-1.5">
-                          {entry.findings.map((finding, idx) => (
-                            <li key={idx}>
-                              <span className="font-medium">{finding.issue}:</span>{" "}
-                              {finding.whyIncorrect}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="mt-1 text-primary">
-                          No mistakes or missing reasoning identified.
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-            <section aria-labelledby="analysis-progression-heading">
-              <h4 id="analysis-progression-heading" className="font-semibold text-sm mb-1">
-                How your reasoning progressed
-              </h4>
-              <p className="text-muted-foreground">{run.analysis.progression}</p>
-            </section>
+        <section
+          className="mt-6 border-t pt-5 space-y-4"
+          aria-labelledby="mistake-analysis-heading"
+        >
+          <h3 id="mistake-analysis-heading" className="section-title text-xl">
+            AI Mistake Analysis
+          </h3>
+          {run.analysis.understood.length > 0 && (
+            <div className="rounded-md border bg-background p-3.5 text-xs leading-6">
+              <h4 className="font-semibold text-sm mb-1.5">What you understood correctly</h4>
+              <ul className="list-disc pl-5 space-y-1">
+                {run.analysis.understood.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {run.analysis.attempts.length > 0 && (
+            <div className="space-y-3 text-xs leading-6">
+              {run.analysis.attempts.map((entry) => (
+                <article
+                  key={entry.attemptNumber}
+                  className="rounded-md border p-3.5 bg-background"
+                >
+                  <p className="font-semibold text-sm">
+                    Attempt {entry.attemptNumber} ·{" "}
+                    {entry.status === "correct"
+                      ? "Complete & accurate"
+                      : entry.status === "help"
+                        ? "Guidance requested"
+                        : entry.status === "misconception"
+                          ? "Misconception identified"
+                          : entry.status === "redirect"
+                            ? "Off-topic / invalid"
+                            : entry.status === "solution"
+                              ? "Solution requested"
+                              : "Partial reasoning"}
+                  </p>
+                  {entry.evidence.length > 0 && (
+                    <p className="mt-1.5 text-muted-foreground">
+                      Excerpt: {entry.evidence.map((quote) => `“${quote}”`).join(" · ")}
+                    </p>
+                  )}
+                  {entry.understood && entry.understood.length > 0 && (
+                    <p className="mt-1.5">
+                      <span className="font-medium">Understood:</span> {entry.understood.join(" ")}
+                    </p>
+                  )}
+                  {entry.findings.length > 0 ? (
+                    <ul className="mt-2 space-y-2">
+                      {entry.findings.map((finding, idx) => (
+                        <li key={idx} className="border-l-2 border-border pl-3 space-y-1">
+                          <p>
+                            <span className="font-medium">Gap / mistake:</span> {finding.issue}
+                          </p>
+                          <p className="text-muted-foreground">
+                            <span className="font-medium text-foreground">Why:</span>{" "}
+                            {finding.whyIncorrect}
+                          </p>
+                          {finding.howToThink && (
+                            <p className="text-primary">
+                              <span className="font-medium">How to think about it:</span>{" "}
+                              {finding.howToThink}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-primary font-medium">
+                      No mistakes or missing reasoning identified.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+          <div className="rounded-md bg-warm p-3.5 text-xs leading-6">
+            <h4 className="font-semibold text-sm mb-1">Learning progression</h4>
+            <p className="text-muted-foreground">
+              {showingHindi["progression"] && translations["progression"]
+                ? translations["progression"]
+                : run.analysis.progression}
+            </p>
+            {renderTranslateControl("progression", run.analysis.progression)}
           </div>
-        </details>
+        </section>
       )}
       {run.solutionAuthorized && run.solution && <SolutionTable solution={run.solution} />}
       <div className="mt-6 border-l-2 border-primary pl-4">
@@ -279,7 +388,12 @@ export function Understanding({
           <ArrowRight className="size-3" />
           One next step
         </h4>
-        <p className="text-sm leading-6 mt-2">{run.summary.nextStep}</p>
+        <p className="text-sm leading-6 mt-2">
+          {showingHindi["nextStep"] && translations["nextStep"]
+            ? translations["nextStep"]
+            : run.summary.nextStep}
+        </p>
+        {renderTranslateControl("nextStep", run.summary.nextStep)}
       </div>
       <Button variant="tutor" className="mt-7 w-full" disabled={pending} onClick={onNewRun}>
         <RotateCcw />

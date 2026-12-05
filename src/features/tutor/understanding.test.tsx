@@ -113,9 +113,12 @@ it("clears active playback and the authorized solution when Start New Run resets
   }
 });
 
-it("renders expandable evidence-grounded learning analysis when present", () => {
+it("renders expanded evidence-grounded learning analysis, session stats, and Hindi translation", async () => {
   const withAnalysis = parseRunState({
     ...state,
+    turnsUsed: 2,
+    hintsUsed: 1,
+    hintsRemaining: 1,
     analysis: {
       understood: ["Identified the initial search boundaries covering the full array."],
       attempts: [
@@ -123,28 +126,50 @@ it("renders expandable evidence-grounded learning analysis when present", () => 
           attemptNumber: 1,
           status: "partial",
           evidence: ["low = 0, high = 8"],
+          understood: ["Identified the initial search boundaries covering the full array."],
           findings: [
             {
               issue: "Missing or incorrect midpoint calculation",
               whyIncorrect:
                 "The middle index is floor((low + high) / 2); using another position does not split the range in half.",
+              howToThink:
+                "Add the current low and high indices, divide by two, and round down to locate mid.",
             },
           ],
         },
       ],
-      progression: "Progressed across 1 attempt, establishing an initial piece of the trace.",
+      progression: "Progressed across 2 attempts, establishing an initial piece of the trace.",
     },
   });
-  render(<Understanding run={withAnalysis} onNewRun={vi.fn()} pending={false} />);
-  const details = screen.getByText("Detailed learning analysis");
-  expect(details).toBeVisible();
-  fireEvent.click(details);
+  const translateFn = vi.fn(async (text: string) => ({
+    language: "hi" as const,
+    translation: `HI:${text}`,
+  }));
+  render(
+    <Understanding
+      run={withAnalysis}
+      onNewRun={vi.fn()}
+      pending={false}
+      translateFn={translateFn}
+    />,
+  );
+  expect(screen.getByText("2 of 3")).toBeVisible();
+  expect(screen.getByText("AI Mistake Analysis")).toBeVisible();
   expect(
-    screen.getByText("Identified the initial search boundaries covering the full array."),
+    screen.getAllByText("Identified the initial search boundaries covering the full array.")[0],
   ).toBeVisible();
   expect(screen.getByText(/“low = 0, high = 8”/)).toBeVisible();
-  expect(screen.getByText(/Missing or incorrect midpoint calculation:/)).toBeVisible();
+  expect(screen.getByText("Missing or incorrect midpoint calculation")).toBeVisible();
   expect(
-    screen.getByText("Progressed across 1 attempt, establishing an initial piece of the trace."),
+    screen.getByText(
+      "Add the current low and high indices, divide by two, and round down to locate mid.",
+    ),
   ).toBeVisible();
+  expect(
+    screen.getByText("Progressed across 2 attempts, establishing an initial piece of the trace."),
+  ).toBeVisible();
+
+  const translateButtons = screen.getAllByRole("button", { name: "Translate to Hindi" });
+  fireEvent.click(translateButtons[0]!);
+  expect(await screen.findByText("HI:Test evidence.")).toBeVisible();
 });

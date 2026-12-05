@@ -20,8 +20,16 @@ import { LearningJourney } from "./learning-journey";
 import { TraceBuilder } from "./trace-builder";
 import { emptyTrace, serializeTrace } from "./trace-draft";
 
-export function TutorWorkspace() {
+export function TutorWorkspace({
+  onAssessmentActiveChange,
+}: {
+  onAssessmentActiveChange?: (active: boolean) => void;
+} = {}) {
   const tutor = useTutor();
+  const inProgress = Boolean(tutor.run && tutor.run.status === "active" && tutor.run.turnsUsed > 0);
+  useEffect(() => {
+    onAssessmentActiveChange?.(inProgress);
+  }, [inProgress, onAssessmentActiveChange]);
   return <TutorWorkspaceView tutor={tutor} />;
 }
 export function TutorWorkspaceView({
@@ -53,9 +61,8 @@ export function TutorWorkspaceView({
     toggleHindi,
   } = tutor;
   const [draft, setDraft] = useState("");
-  const [askDraft, setAskDraft] = useState("");
   const [trace, setTrace] = useState(emptyTrace);
-  const [mode, setMode] = useState<"written" | "trace" | "ask">("written");
+  const [mode, setMode] = useState<"written" | "trace">("written");
   const [revision, setRevision] = useState<{ messageId: string; text: string } | null>(null);
   const [confirmSolution, setConfirmSolution] = useState(false);
   const log = useRef<HTMLDivElement>(null);
@@ -77,7 +84,6 @@ export function TutorWorkspaceView({
   }, [revision?.messageId]);
   function resetRun() {
     setDraft("");
-    setAskDraft("");
     setTrace(emptyTrace());
     setRevision(null);
     setMode("written");
@@ -86,17 +92,10 @@ export function TutorWorkspaceView({
   }
 
   const sendAttempt = () => {
-    const answer = revision
-      ? revision.text
-      : mode === "trace"
-        ? serializeTrace(trace)
-        : mode === "ask"
-          ? askDraft
-          : draft;
+    const answer = revision ? revision.text : mode === "trace" ? serializeTrace(trace) : draft;
     submit("attempt", answer, () => {
       if (revision) setRevision(null);
       else if (mode === "trace") setTrace(emptyTrace());
-      else if (mode === "ask") setAskDraft("");
       else setDraft("");
       input.current?.focus();
     });
@@ -310,52 +309,26 @@ export function TutorWorkspaceView({
                     >
                       Trace builder
                     </Button>
-                    <Button
-                      type="button"
-                      variant="quiet"
-                      size="sm"
-                      aria-pressed={mode === "ask"}
-                      disabled={pending}
-                      onClick={() => setMode("ask")}
-                    >
-                      Ask Aha!
-                    </Button>
                   </div>
                 )}
-                {revision || mode === "written" || mode === "ask" ? (
+                {revision || mode === "written" ? (
                   <>
                     <label htmlFor="learner-response" className="text-sm font-medium block mb-2">
-                      {revision
-                        ? "Revise your answer"
-                        : mode === "ask"
-                          ? "Ask Aha! about Binary Search"
-                          : "Your thinking"}
+                      {revision ? "Revise your answer" : "Your thinking"}
                     </label>
-                    {!revision && mode === "ask" && (
-                      <p className="text-xs text-muted-foreground mb-2">
-                        Ask about terminology, calculations, or where to start. Questions count
-                        toward your 3-attempt allowance.
-                      </p>
-                    )}
                     <Textarea
                       ref={input}
                       id="learner-response"
                       aria-describedby={revision ? "revision-note" : undefined}
                       className="composer"
-                      placeholder={
-                        mode === "ask" && !revision
-                          ? "Why do we need low and high, or how is mid calculated?"
-                          : "I would start by…"
-                      }
-                      value={revision ? revision.text : mode === "ask" ? askDraft : draft}
+                      placeholder="I would start by…"
+                      value={revision ? revision.text : draft}
                       maxLength={4000}
                       disabled={pending || Boolean(error)}
                       onChange={(event) =>
                         revision
                           ? setRevision({ ...revision, text: event.target.value })
-                          : mode === "ask"
-                            ? setAskDraft(event.target.value)
-                            : setDraft(event.target.value)
+                          : setDraft(event.target.value)
                       }
                     />
                   </>

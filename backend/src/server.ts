@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createApp } from "./app.js";
-import { configuredEvaluator, configuredTranslator } from "./provider.js";
+import { configuredAskTutor, configuredEvaluator, configuredTranslator } from "./provider.js";
 import { Runs } from "./runs.js";
 const cfg = z
   .object({
@@ -20,4 +20,10 @@ const runs = new Runs(
   configuredTranslator(process.env),
 );
 setInterval(() => runs.sweep(), 60000).unref();
-createApp(runs, origins, process.env.RENDER === "true").listen(cfg.data.PORT, "0.0.0.0");
+createApp(
+  runs,
+  origins,
+  process.env.RENDER === "true",
+  configuredAskTutor(process.env),
+  configuredTranslator(process.env),
+).listen(cfg.data.PORT, "0.0.0.0");

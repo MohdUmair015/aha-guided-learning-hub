@@ -154,27 +154,7 @@ describe("attempt revision", () => {
   });
 });
 
-describe("Ask Aha! and Hindi translation", () => {
-  it("retains independent Ask Aha! draft and submits through the normal turn flow", () => {
-    const { submit } = setup();
-    type("Your thinking", "My written trace");
-    click("Ask Aha!");
-    expect(screen.getByLabelText("Ask Aha! about Binary Search")).toHaveValue("");
-    type("Ask Aha! about Binary Search", "Why do we need low and high?");
-    click("Free-form answer");
-    expect(screen.getByLabelText("Your thinking")).toHaveValue("My written trace");
-    click("Ask Aha!");
-    expect(screen.getByLabelText("Ask Aha! about Binary Search")).toHaveValue(
-      "Why do we need low and high?",
-    );
-    click("Submit Attempt");
-    expect(submit).toHaveBeenCalledExactlyOnceWith(
-      "attempt",
-      "Why do we need low and high?",
-      expect.any(Function),
-    );
-  });
-
+describe("Hindi translation in workspace", () => {
   it("toggles Hindi translation beneath tutor messages and preserves English on error", () => {
     const toggleHindi = vi.fn();
     const tutor = {
@@ -192,6 +172,7 @@ describe("Ask Aha! and Hindi translation", () => {
       toggleHindi,
     };
     const { rerender } = render(<TutorWorkspaceView tutor={tutor} />);
+    expect(screen.queryByRole("button", { name: "Ask Aha!" })).toBeNull();
     expect(screen.getByText("खोज सीमा के बारे में सोचें।")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Show English" }));
     expect(toggleHindi).toHaveBeenCalledWith("two");

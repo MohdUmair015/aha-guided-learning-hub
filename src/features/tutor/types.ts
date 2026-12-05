@@ -43,7 +43,8 @@ export interface AttemptAnalysis {
   attemptNumber: number;
   status: "correct" | "partial" | "misconception" | "help" | "redirect" | "solution";
   evidence: string[];
-  findings: { issue: string; whyIncorrect: string }[];
+  understood?: string[] | undefined;
+  findings: { issue: string; whyIncorrect: string; howToThink?: string | undefined }[];
 }
 export interface RunAnalysis {
   understood: string[];
@@ -119,7 +120,14 @@ export const runSchema = z
             attemptNumber: z.number().int().positive(),
             status: z.enum(["correct", "partial", "misconception", "help", "redirect", "solution"]),
             evidence: z.array(z.string()),
-            findings: z.array(z.object({ issue: z.string(), whyIncorrect: z.string() })),
+            understood: z.array(z.string()).optional(),
+            findings: z.array(
+              z.object({
+                issue: z.string(),
+                whyIncorrect: z.string(),
+                howToThink: z.string().optional(),
+              }),
+            ),
           }),
         ),
         progression: z.string(),
