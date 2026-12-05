@@ -148,6 +148,117 @@ const geminiEnvelope = z.object({
     .optional(),
 });
 
+const googleStatus = z.enum([
+  "INVALID_ARGUMENT",
+  "FAILED_PRECONDITION",
+  "OUT_OF_RANGE",
+  "UNAUTHENTICATED",
+  "PERMISSION_DENIED",
+  "NOT_FOUND",
+  "ALREADY_EXISTS",
+  "RESOURCE_EXHAUSTED",
+  "CANCELLED",
+  "DEADLINE_EXCEEDED",
+  "ABORTED",
+  "UNIMPLEMENTED",
+  "INTERNAL",
+  "UNAVAILABLE",
+  "DATA_LOSS",
+  "UNKNOWN",
+]);
+const geminiErrorEnvelope = z.object({
+  error: z.object({
+    code: z.number().int().min(400).max(599).optional().catch(undefined),
+    status: googleStatus.optional().catch(undefined),
+    message: z.string().optional().catch(undefined),
+    details: z.array(z.unknown()).optional().catch(undefined),
+  }),
+});
+const googleErrorInfo = z.object({
+  "@type": z.literal("type.googleapis.com/google.rpc.ErrorInfo"),
+  reason: z.string(),
+});
+
+function geminiErrorCategory(
+  httpStatus: number,
+  error?: z.infer<typeof geminiErrorEnvelope>["error"],
+) {
+  const message = error?.message ?? "";
+  const reasons = (error?.details ?? []).flatMap((detail) => {
+    const parsed = googleErrorInfo.safeParse(detail);
+    return parsed.success ? [parsed.data.reason] : [];
+  });
+  if (httpStatus === 429 || error?.status === "RESOURCE_EXHAUSTED") return "quota_exhausted";
+  if (httpStatus === 408 || httpStatus >= 500) return "service_unavailable";
+  if (
+    reasons.some((reason) =>
+      ["LOCATION_NOT_SUPPORTED", "USER_LOCATION_NOT_SUPPORTED"].includes(reason),
+    ) ||
+    /(?:user |request )?location is not supported|(?:country|region) is not supported/i.test(
+      message,
+    )
+  )
+    return "unsupported_location";
+  if (
+    httpStatus === 401 ||
+    error?.status === "UNAUTHENTICATED" ||
+    reasons.some((reason) =>
+      ["API_KEY_INVALID", "API_KEY_EXPIRED", "API_KEY_NOT_FOUND"].includes(reason),
+    ) ||
+    /api key (?:not valid|is invalid|has expired|was reported as leaked)|invalid api key/i.test(
+      message,
+    )
+  )
+    return "invalid_credentials";
+  if (
+    httpStatus === 404 ||
+    error?.status === "NOT_FOUND" ||
+    /(?:model|models\/).{0,140}(?:is not found|not available|not supported for generatecontent)/i.test(
+      message,
+    )
+  )
+    return "model_unavailable";
+  if (
+    httpStatus === 402 ||
+    httpStatus === 403 ||
+    error?.status === "PERMISSION_DENIED" ||
+    reasons.some((reason) =>
+      /^(?:API_KEY_(?:SERVICE|IP_ADDRESS|HTTP_REFERRER)_BLOCKED|SERVICE_DISABLED|BILLING_DISABLED|CONSUMER_INVALID|CONSUMER_SUSPENDED)$/.test(
+        reason,
+      ),
+    ) ||
+    /free tier.{0,100}(?:not available|unavailable)|billing|project.{0,80}(?:disabled|restricted|not allowed)/i.test(
+      message,
+    )
+  )
+    return "project_restrictions";
+  if (
+    httpStatus === 400 ||
+    ["INVALID_ARGUMENT", "FAILED_PRECONDITION"].some((status) => status === error?.status)
+  )
+    return "invalid_request_configuration";
+  return "unknown_upstream_error";
+}
+
+async function handleGeminiHttpError(response: Response) {
+  const body: unknown = await response.json().catch(() => undefined);
+  const parsed = geminiErrorEnvelope.safeParse(body);
+  const error = parsed.success ? parsed.data.error : undefined;
+  // Only integers, canonical statuses and fixed category names cross the logging boundary.
+  console.warn(
+    JSON.stringify({
+      event: "gemini_http_error",
+      httpStatus: response.status,
+      providerCode: error?.code ?? null,
+      providerStatus: error?.status ?? null,
+      category: geminiErrorCategory(response.status, error),
+    }),
+  );
+  // The legacy gateway uses 402 for exhausted credits. Gemini uses 429 for quota.
+  if (response.status === 402)
+    throw new ProviderError("Check the server’s provider credentials and model configuration.");
+}
+
 // Send the supported schema to Google; Zod still enforces all constraints on receipt.
 const geminiSchema = z.toJSONSchema(assessmentSchema, {
   override: ({ jsonSchema }) => {
@@ -203,6 +314,7 @@ export function geminiEvaluator(
       );
     },
     timeoutMs,
+    handleGeminiHttpError,
   );
 }
 
@@ -220,6 +332,7 @@ function evaluateWith(
   send: Send,
   readText: (body: unknown) => string,
   timeoutMs: number,
+  onHttpError?: (response: Response) => Promise<void>,
 ): Evaluate {
   return async (c) => {
     let correction = "";
@@ -246,6 +359,7 @@ function evaluateWith(
         } catch {
           throw new Unavailable();
         }
+        if (!response.ok) await onHttpError?.(response);
         if ([402, 408, 429].includes(response.status) || response.status >= 500)
           throw new Unavailable(String(response.status));
         if (!response.ok)

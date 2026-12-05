@@ -158,3 +158,87 @@ test("truncated output, invalid facts and leaked hints receive bounded correctio
     assert.equal(r.assessment.message, hint.message);
   }
 });
+
+test("Gemini configuration failures log only safe fields and leave a retryable turn", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const [code, status, category, message, reason] of [
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "unsupported_location",
+      "User location is not supported for the API use.",
+    ],
+    [400, "INVALID_ARGUMENT", "invalid_credentials", "", "API_KEY_INVALID"],
+    [404, "NOT_FOUND", "model_unavailable", "Model not found."],
+    [
+      403,
+      "PERMISSION_DENIED",
+      "project_restrictions",
+      "The Gemini API free tier is not available for this project.",
+    ],
+    [402, "FAILED_PRECONDITION", "project_restrictions", "Billing is disabled."],
+    [400, "INVALID_ARGUMENT", "invalid_request_configuration", "Unknown generationConfig field."],
+  ]) {
+    let calls = 0;
+    const response = Response.json(
+      {
+        error: {
+          code,
+          status,
+          message: message + " private-learner-text",
+          details: [
+            {
+              "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+              reason,
+              metadata: { key: "test-secret" },
+            },
+          ],
+        },
+      },
+      { status: code },
+    );
+    const evaluate = geminiEvaluator("test-secret", "gemini-test", async () =>
+      calls++ === 0 ? response : reply(),
+    );
+    const runs = new Runs(evaluate);
+    const { runId } = runs.create(randomUUID());
+    const input = { action: "attempt", message: partial, requestId: randomUUID() };
+    await assert.rejects(runs.turn(runId, input), ProviderError);
+    assert.equal(calls, 1);
+    const log = warn.mock.calls.at(-1).arguments;
+    assert.equal(log.length, 1);
+    assert.deepEqual(JSON.parse(log[0]), {
+      event: "gemini_http_error",
+      httpStatus: code,
+      providerCode: code,
+      providerStatus: status,
+      category,
+    });
+    const retried = await runs.turn(runId, input);
+    assert.equal(retried.turnsUsed, 1);
+    assert.equal(retried.fallbackUsed, false);
+  }
+});
+
+test("Gemini diagnostics tolerate unparseable bodies and suppress arbitrary upstream status strings", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const response of [
+    new Response("<html>private response</html>", { status: 400 }),
+    Response.json(
+      { error: { code: "secret", status: "PRIVATE_RESPONSE", details: { private: "value" } } },
+      { status: 400 },
+    ),
+  ]) {
+    await assert.rejects(
+      geminiEvaluator("key", "gemini-test", async () => response)(context),
+      ProviderError,
+    );
+    assert.deepEqual(JSON.parse(warn.mock.calls.at(-1).arguments[0]), {
+      event: "gemini_http_error",
+      httpStatus: 400,
+      providerCode: null,
+      providerStatus: null,
+      category: "invalid_request_configuration",
+    });
+  }
+});
