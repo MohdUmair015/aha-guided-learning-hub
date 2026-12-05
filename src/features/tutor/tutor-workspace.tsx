@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTutor } from "./use-tutor";
-import { canShowSolution, canSubmit } from "./types";
+import { canShowSolution, canSubmit, type RunState } from "./types";
 import { Understanding } from "./understanding";
 import { Practice } from "./practice";
 import { LearningJourney } from "./learning-journey";
@@ -22,8 +22,10 @@ import { emptyTrace, serializeTrace } from "./trace-draft";
 
 export function TutorWorkspace({
   onRunChange,
+  onCompletedRun,
 }: {
   onRunChange?: (info: { runId?: string | undefined; inProgress: boolean }) => void;
+  onCompletedRun?: (run: RunState) => void;
 } = {}) {
   const tutor = useTutor();
   const runId = tutor.run?.runId;
@@ -31,6 +33,9 @@ export function TutorWorkspace({
   useEffect(() => {
     onRunChange?.({ runId, inProgress });
   }, [runId, inProgress, onRunChange]);
+  useEffect(() => {
+    if (tutor.run?.status === "completed") onCompletedRun?.(tutor.run);
+  }, [tutor.run, onCompletedRun]);
   return <TutorWorkspaceView tutor={tutor} />;
 }
 export function TutorWorkspaceView({

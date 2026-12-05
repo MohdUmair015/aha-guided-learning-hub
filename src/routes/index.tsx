@@ -5,8 +5,11 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ConceptCard } from "@/features/tutor/concept-card";
 import { AskAhaPanel } from "@/features/tutor/ask-aha-panel";
+import type { SavedConversation } from "@/features/tutor/journal-storage";
+import { LearningJournalDrawer } from "@/features/tutor/learning-journal-drawer";
 import { LearningJourney } from "@/features/tutor/learning-journey";
 import { TutorWorkspace } from "@/features/tutor/tutor-workspace";
+import { useLearningJournal } from "@/features/tutor/use-learning-journal";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -33,6 +36,20 @@ function Index() {
   const [runInfo, setRunInfo] = useState<{ runId?: string | undefined; inProgress: boolean }>({
     inProgress: false,
   });
+  const [askOpen, setAskOpen] = useState(false);
+  const [selectedConversation, setSelectedConversation] = useState<SavedConversation | null>(null);
+  const {
+    journal,
+    storageError,
+    enableJournal,
+    disableAndEraseJournal,
+    clearAllHistory,
+    saveConversation,
+    renameConversation,
+    deleteConversation,
+    saveCompletedRun,
+    deleteReport,
+  } = useLearningJournal();
   const workspace = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (begun) workspace.current?.focus();
@@ -61,7 +78,31 @@ function Index() {
           Aha<span className="italic">!</span>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
-          <AskAhaPanel runId={runInfo.runId} assessmentInProgress={runInfo.inProgress} />
+          <AskAhaPanel
+            runId={runInfo.runId}
+            assessmentInProgress={runInfo.inProgress}
+            open={askOpen}
+            onOpenChange={setAskOpen}
+            journalEnabled={journal.enabled}
+            onEnableJournal={enableJournal}
+            selectedConversation={selectedConversation}
+            onSaveConversation={saveConversation}
+            onNewConversation={() => setSelectedConversation(null)}
+          />
+          <LearningJournalDrawer
+            journal={journal}
+            storageError={storageError}
+            onEnable={enableJournal}
+            onDisableAndErase={disableAndEraseJournal}
+            onClearAll={clearAllHistory}
+            onOpenConversation={(conv) => {
+              setSelectedConversation(conv);
+              setAskOpen(true);
+            }}
+            onRenameConversation={renameConversation}
+            onDeleteConversation={deleteConversation}
+            onDeleteReport={deleteReport}
+          />
           {(begun || Preview) && <ConceptCard />}
           <ThemeToggle />
         </div>
@@ -74,7 +115,11 @@ function Index() {
             aria-label="Binary Search learning workspace"
             className="py-4 sm:py-8"
           >
-            {Preview ? <Preview /> : <TutorWorkspace onRunChange={setRunInfo} />}
+            {Preview ? (
+              <Preview />
+            ) : (
+              <TutorWorkspace onRunChange={setRunInfo} onCompletedRun={saveCompletedRun} />
+            )}
           </div>
         ) : (
           <section className="py-16 sm:py-24 max-w-xl mx-auto gentle-enter">

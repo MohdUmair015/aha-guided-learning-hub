@@ -12,6 +12,7 @@ Aha! is an AI learning companion that guides learners through the supplied Binar
 - **Reason (Assessed Practice)**: Learners submit up to three attempts using either **Free-form answer** or the interactive **Trace builder** (which starts empty, never auto-computes or reveals answers, and serializes learner-entered steps into the submission pipeline), and can **Edit & Resubmit** previous attempts without erasing history.
 - **Reflect (Enhanced Understanding Report)**: Completed runs automatically display the official understanding label, session statistics, an expanded **AI Mistake Analysis** (with short verbatim learner excerpts, what was understood correctly, specific gaps/mistakes, why they were incorrect, and how to think about the concept), learning progression, one personalized next step, and—when authorized—the worked solution table and animated dry run.
 - **Hindi Translation & Themes**: Every AI tutor reply, Ask Aha! response, and personalized report explanation supports on-demand **Translate to Hindi / Show English** toggling via Gemini without consuming turns or hints. Light mode is the default for first-time visitors, with a persistent Warm Charcoal dark theme toggle.
+- **My Learning Journal (Opt-In Local History)**: Learners can optionally enable device-local history in the header’s **My Learning Journal** drawer to save multiple Ask Aha! conversations (with cached Hindi translations, rename, and delete) and read-only completed Learning Reports. History is off by default, never uses a database or user accounts, never persists API keys or active server run IDs, and can be cleared or disabled at any time.
 
 ## Architecture
 
@@ -29,16 +30,16 @@ The browser calls `GET /health`, `POST /api/runs`, `POST /api/runs/:runId/turn`,
 
 ## Official requirement-to-implementation mapping
 
-| Requirement | Implementation | Tests |
-| --- | --- | --- |
-| Binary Search Concept Card & practice (`[3,8,12,17,23,31,38,42,56]`, target `31`) | [practice.tsx](src/features/tutor/practice.tsx), [concept-card.tsx](src/features/tutor/concept-card.tsx), [concept-diagram.tsx](src/features/tutor/concept-diagram.tsx), [lesson.ts](backend/src/lesson.ts) | [tutor.test.tsx](src/features/tutor/tutor.test.tsx), [studio.test.tsx](src/features/tutor/studio.test.tsx) |
-| Generative AI primary tutor (Gemini 3.1 Flash-Lite, structured JSON) | [provider.ts](backend/src/provider.ts), [assessment.ts](backend/src/assessment.ts) | [gemini.test.mjs](backend/test/gemini.test.mjs), [provider.test.mjs](backend/test/provider.test.mjs) |
-| 3-turn limit, 2-hint limit, 1st-turn clarification (leaves 1 hint), redirect on empty/off-topic/injection | [runs.ts](backend/src/runs.ts), [assessment.ts](backend/src/assessment.ts) | [runs.test.mjs](backend/test/runs.test.mjs) |
-| Official labels (`Demonstrated Understanding`, `Developing`, `Getting Started`) + 1 next step | [runs.ts](backend/src/runs.ts), [understanding.tsx](src/features/tutor/understanding.tsx) | [runs.test.mjs](backend/test/runs.test.mjs), [understanding.test.tsx](src/features/tutor/understanding.test.tsx) |
-| Interactive Trace builder, Edit & Resubmit, Animated dry run | [trace-builder.tsx](src/features/tutor/trace-builder.tsx), [tutor-workspace.tsx](src/features/tutor/tutor-workspace.tsx), [understanding.tsx](src/features/tutor/understanding.tsx) | [studio.test.tsx](src/features/tutor/studio.test.tsx), [understanding.test.tsx](src/features/tutor/understanding.test.tsx) |
-| Standalone Ask Aha! tutor (isolated from active runs) | [ask-aha-panel.tsx](src/features/tutor/ask-aha-panel.tsx), [app.ts](backend/src/app.ts), [provider.ts](backend/src/provider.ts) | [ask-aha-panel.test.tsx](src/features/tutor/ask-aha-panel.test.tsx), [http.test.mjs](backend/test/http.test.mjs) |
-| Hindi translation (non-turn-consuming, cached) & Enhanced Understanding Report | [runs.ts](backend/src/runs.ts), [provider.ts](backend/src/provider.ts), [understanding.tsx](src/features/tutor/understanding.tsx) | [runs.test.mjs](backend/test/runs.test.mjs), [http.test.mjs](backend/test/http.test.mjs), [understanding.test.tsx](src/features/tutor/understanding.test.tsx) |
-| Light default + Warm Charcoal dark theme | [theme.ts](src/lib/theme.ts), [theme-toggle.tsx](src/components/theme-toggle.tsx), [styles.css](src/styles.css) | [theme-toggle.test.tsx](src/components/theme-toggle.test.tsx) |
+| Requirement                                                                                               | Implementation                                                                                                                                                                                              | Tests                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Binary Search Concept Card & practice (`[3,8,12,17,23,31,38,42,56]`, target `31`)                         | [practice.tsx](src/features/tutor/practice.tsx), [concept-card.tsx](src/features/tutor/concept-card.tsx), [concept-diagram.tsx](src/features/tutor/concept-diagram.tsx), [lesson.ts](backend/src/lesson.ts) | [tutor.test.tsx](src/features/tutor/tutor.test.tsx), [studio.test.tsx](src/features/tutor/studio.test.tsx)                                                    |
+| Generative AI primary tutor (Gemini 3.1 Flash-Lite, structured JSON)                                      | [provider.ts](backend/src/provider.ts), [assessment.ts](backend/src/assessment.ts)                                                                                                                          | [gemini.test.mjs](backend/test/gemini.test.mjs), [provider.test.mjs](backend/test/provider.test.mjs)                                                          |
+| 3-turn limit, 2-hint limit, 1st-turn clarification (leaves 1 hint), redirect on empty/off-topic/injection | [runs.ts](backend/src/runs.ts), [assessment.ts](backend/src/assessment.ts)                                                                                                                                  | [runs.test.mjs](backend/test/runs.test.mjs)                                                                                                                   |
+| Official labels (`Demonstrated Understanding`, `Developing`, `Getting Started`) + 1 next step             | [runs.ts](backend/src/runs.ts), [understanding.tsx](src/features/tutor/understanding.tsx)                                                                                                                   | [runs.test.mjs](backend/test/runs.test.mjs), [understanding.test.tsx](src/features/tutor/understanding.test.tsx)                                              |
+| Interactive Trace builder, Edit & Resubmit, Animated dry run                                              | [trace-builder.tsx](src/features/tutor/trace-builder.tsx), [tutor-workspace.tsx](src/features/tutor/tutor-workspace.tsx), [understanding.tsx](src/features/tutor/understanding.tsx)                         | [studio.test.tsx](src/features/tutor/studio.test.tsx), [understanding.test.tsx](src/features/tutor/understanding.test.tsx)                                    |
+| Standalone Ask Aha! tutor (isolated from active runs)                                                     | [ask-aha-panel.tsx](src/features/tutor/ask-aha-panel.tsx), [app.ts](backend/src/app.ts), [provider.ts](backend/src/provider.ts)                                                                             | [ask-aha-panel.test.tsx](src/features/tutor/ask-aha-panel.test.tsx), [http.test.mjs](backend/test/http.test.mjs)                                              |
+| Hindi translation (non-turn-consuming, cached) & Enhanced Understanding Report                            | [runs.ts](backend/src/runs.ts), [provider.ts](backend/src/provider.ts), [understanding.tsx](src/features/tutor/understanding.tsx)                                                                           | [runs.test.mjs](backend/test/runs.test.mjs), [http.test.mjs](backend/test/http.test.mjs), [understanding.test.tsx](src/features/tutor/understanding.test.tsx) |
+| Light default + Warm Charcoal dark theme                                                                  | [theme.ts](src/lib/theme.ts), [theme-toggle.tsx](src/components/theme-toggle.tsx), [styles.css](src/styles.css)                                                                                             | [theme-toggle.test.tsx](src/components/theme-toggle.test.tsx)                                                                                                 |
 
 ## Run locally
 
@@ -56,13 +57,13 @@ npm run dev
 
 From the root, run `bun run dev --port 5173`. Open `http://localhost:5173`. The public workspace is at `/`. Choose **Begin Learning** to open the tutor. The active workspace keeps the array and target visible, with the five requirements under **What to include**, a light/dark theme toggle (defaulting to light mode for first-time visitors regardless of OS preference, with explicit choices persisted in `localStorage`), and the Concept Card (including an interactive range-narrowing diagram) in a drawer. Learners can switch between **Free-form answer** and **Trace builder** (retaining drafts in both) or **Edit** a prior message to revise and resubmit it as their next turn (cancelling consumes no turn and makes no AI call). When the backend authorizes the solution, the completed view shows the worked table, an opt-in animated dry run, the **Your run at a glance** recap, and the personalized next step. **Start New Run** returns to the active workspace with a fresh session. Local development also supports `/?preview=states` for clearly marked synthetic layouts. The production build removes the fixture module.
 
-| Variable | Where | Value |
-| --- | --- | --- |
-| `VITE_API_BASE_URL` | Frontend, at build time | Public HTTPS origin of the Render service, or `http://localhost:3001` locally |
-| `GEMINI_API_KEY` | Backend secret | Gemini Developer API key for your free-tier Google AI Studio project |
-| `AI_MODEL` | Backend | `gemini-3.1-flash-lite`, or another supported Gemini model available on your project’s free tier |
-| `ALLOWED_ORIGINS` | Backend | Comma-separated exact frontend origins, including scheme, without trailing slashes. For local use, `http://localhost:5173` |
-| `PORT` | Backend | Render supplies this. Defaults to `3001` locally |
+| Variable            | Where                   | Value                                                                                                                      |
+| ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL` | Frontend, at build time | Public HTTPS origin of the Render service, or `http://localhost:3001` locally                                              |
+| `GEMINI_API_KEY`    | Backend secret          | Gemini Developer API key for your free-tier Google AI Studio project                                                       |
+| `AI_MODEL`          | Backend                 | `gemini-3.1-flash-lite`, or another supported Gemini model available on your project’s free tier                           |
+| `ALLOWED_ORIGINS`   | Backend                 | Comma-separated exact frontend origins, including scheme, without trailing slashes. For local use, `http://localhost:5173` |
+| `PORT`              | Backend                 | Render supplies this. Defaults to `3001` locally                                                                           |
 
 Render calls Google’s native `generateContent` endpoint over HTTPS using the `x-goog-api-key` header. It sends a private system instruction, a separate learner-data message and the assessment JSON schema. It reads the completed candidate’s text, discards thought parts and validates the assessment locally. Existing Lovable deployments may continue using `LOVABLE_API_KEY` and their gateway model ID. A configured `GEMINI_API_KEY` always selects Google, including when both keys exist. Retries stay with the selected provider. [Gemini API reference](https://ai.google.dev/api/generate-content)
 
@@ -72,14 +73,14 @@ The private system prompt supplies the card, marking key, misconception and begi
 
 The service checks the structured response, evidence, action and hint wording before committing a turn. Clarifications and redirects use fixed, clue-free wording. Hint validation (`safeHint`) permits natural plain-English multi-sentence explanations ending in `?` while rejecting digits, worked number words, unrelated text, code/URLs and exact repetitions. An invalid assessment gets one correction attempt. An otherwise valid diagnosis with a repeatedly unsafe hint uses a reviewed question for that diagnosis. Unusable assessments produce a retryable error and leave the run untouched.
 
-| Learner action | Server response |
-| --- | --- |
-| Complete trace | End immediately. **Demonstrated Understanding** before a hint, **Developing** after a hint |
-| Ambiguous first attempt | One optional neutral clarification. One hint remains for the entire run |
-| Partial trace, incorrect reasoning or request for help | A targeted hint on turns one or two. The second hint adds a concrete procedure |
-| Empty, unrelated or instruction-overriding message | A brief redirect. The turn counts and the hint count stays unchanged |
-| Show Solution control or a plain request such as “Show me the answer” | Consume the turn, authorize the trace and finish with **Getting Started** |
-| Unsuccessful third turn | Authorize the trace and finish with **Getting Started**, including a redirect for invalid input |
+| Learner action                                                        | Server response                                                                                 |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Complete trace                                                        | End immediately. **Demonstrated Understanding** before a hint, **Developing** after a hint      |
+| Ambiguous first attempt                                               | One optional neutral clarification. One hint remains for the entire run                         |
+| Partial trace, incorrect reasoning or request for help                | A targeted hint on turns one or two. The second hint adds a concrete procedure                  |
+| Empty, unrelated or instruction-overriding message                    | A brief redirect. The turn counts and the hint count stays unchanged                            |
+| Show Solution control or a plain request such as “Show me the answer” | Consume the turn, authorize the trace and finish with **Getting Started**                       |
+| Unsuccessful third turn                                               | Authorize the trace and finish with **Getting Started**, including a redirect for invalid input |
 
 The summary uses observed reasoning and gives one recommendation. When no gap was observed, it suggests tracing an absent target. A fresh run gets a new ID, history and assessment. Replays return the original snapshot, and overlapping distinct submissions receive HTTP 409.
 
@@ -118,13 +119,13 @@ The automated suites cover **108+ tests** (69 backend + 39 frontend) exercising 
 2. Import the same repository into **Vercel Hobby**. Set the Render URL in `VITE_API_BASE_URL` before building. Add the resulting exact Vercel origin to Render’s `ALLOWED_ORIGINS`. Preview deployments need their own explicitly allowed origins.
 3. Open the public root in a clean browser, choose **Begin Learning**, and submit a partial trace, then a corrected trace. Start a fresh run and verify Show Solution. Confirm a genuine model response before the judging demo. The browser allows 75 seconds per request for a sleeping Render service and retains the draft for retry.
 
-| Setting | Render | Vercel |
-| --- | --- | --- |
-| Root | `backend` | Repository root (`.`) |
-| Runtime | Node 24, one instance | Node 24, TanStack Start |
-| Install | Included in build | `bun install --frozen-lockfile` |
-| Build | `npm ci --include=dev && npm run build` | `bun run build` |
-| Start / output | `npm start`, health path `/health` | Framework default output, no start command or output override. Nitro emits `.vercel/output` |
+| Setting        | Render                                  | Vercel                                                                                      |
+| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Root           | `backend`                               | Repository root (`.`)                                                                       |
+| Runtime        | Node 24, one instance                   | Node 24, TanStack Start                                                                     |
+| Install        | Included in build                       | `bun install --frozen-lockfile`                                                             |
+| Build          | `npm ci --include=dev && npm run build` | `bun run build`                                                                             |
+| Start / output | `npm start`, health path `/health`      | Framework default output, no start command or output override. Nitro emits `.vercel/output` |
 
 Live deployment requires the participant’s hosting accounts, Gemini project access and verified no-cost usage. Render’s free service can sleep. [Render Free](https://render.com/docs/free) · [Vercel deployment](https://vercel.com/changelog/you-can-now-deploy-lovable-apps-to-vercel)
 

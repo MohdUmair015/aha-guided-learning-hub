@@ -50,6 +50,14 @@ export function useHindiTranslation(translate: (key: string, text: string) => Pr
     [showingHindi, translations, translate],
   );
 
+  const hydrate = useCallback((saved: Record<string, string>) => {
+    inFlight.current = null;
+    setTranslations(saved);
+    setShowingHindi({});
+    setTranslatingKey(null);
+    setTranslateErrors({});
+  }, []);
+
   return {
     translations,
     showingHindi,
@@ -57,5 +65,6 @@ export function useHindiTranslation(translate: (key: string, text: string) => Pr
     translateErrors,
     toggleHindi,
     reset,
+    hydrate,
   };
 }

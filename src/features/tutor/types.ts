@@ -5,7 +5,7 @@ export const understandingLabels = [
   "Developing",
   "Getting Started",
 ] as const;
-const tutorActions = [
+export const tutorActions = [
   "greeting",
   "clarification",
   "hint",

@@ -4,6 +4,7 @@ import {
   Languages,
   LoaderCircle,
   MessageCircleQuestion,
+  Plus,
   RotateCcw,
   Send,
   Sprout,
@@ -19,6 +20,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { tutorApi } from "./api";
+import type { SavedConversation } from "./journal-storage";
 import { useHindiTranslation } from "./use-hindi-translation";
 
 export interface AskAhaMessage {
@@ -38,13 +40,34 @@ export function AskAhaPanel({
   assessmentInProgress = false,
   askFn = tutorApi.askAha,
   translateFn = tutorApi.translateText,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  journalEnabled,
+  onEnableJournal,
+  selectedConversation,
+  onSaveConversation,
+  onNewConversation,
 }: {
   runId?: string | undefined;
   assessmentInProgress?: boolean;
   askFn?: typeof tutorApi.askAha;
   translateFn?: typeof tutorApi.translateText;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  journalEnabled?: boolean;
+  onEnableJournal?: () => void;
+  selectedConversation?: SavedConversation | null;
+  onSaveConversation?: (entry: {
+    id: string;
+    messages: AskAhaMessage[];
+    translations: Record<string, string>;
+  }) => void;
+  onNewConversation?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = controlledOnOpenChange ?? setInternalOpen;
+  const [conversationId, setConversationId] = useState<string>(() => crypto.randomUUID());
   const [messages, setMessages] = useState<AskAhaMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
@@ -64,8 +87,23 @@ export function AskAhaPanel({
     translateErrors,
     toggleHindi: toggleKey,
     reset: resetTranslations,
+    hydrate: hydrateTranslations,
   } = useHindiTranslation(translateText);
   const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!selectedConversation) return;
+    setConversationId(selectedConversation.id);
+    setMessages(selectedConversation.messages);
+    hydrateTranslations(selectedConversation.translations);
+    setError(null);
+    setFailedRequest(null);
+  }, [selectedConversation, hydrateTranslations]);
+
+  useEffect(() => {
+    if (!journalEnabled || !messages.length) return;
+    onSaveConversation?.({ id: conversationId, messages, translations });
+  }, [journalEnabled, conversationId, messages, translations, onSaveConversation]);
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -124,6 +162,16 @@ export function AskAhaPanel({
     resetTranslations();
   }
 
+  function startNewConversation() {
+    setConversationId(crypto.randomUUID());
+    setMessages([]);
+    setDraft("");
+    setError(null);
+    setFailedRequest(null);
+    resetTranslations();
+    onNewConversation?.();
+  }
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -150,19 +198,52 @@ export function AskAhaPanel({
               </div>
             </div>
             {messages.length > 0 && (
-              <Button
-                type="button"
-                variant="quiet"
-                size="sm"
-                onClick={clearConversation}
-                disabled={pending}
-                aria-label="Clear conversation"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                Clear
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="sm"
+                  onClick={startNewConversation}
+                  disabled={pending}
+                  aria-label="New conversation"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  New
+                </Button>
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="sm"
+                  onClick={clearConversation}
+                  disabled={pending}
+                  aria-label="Clear conversation"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  Clear
+                </Button>
+              </div>
             )}
           </div>
+          {onEnableJournal && (
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              {journalEnabled ? (
+                <span>Saved locally on this device</span>
+              ) : (
+                <>
+                  <span>History is off by default</span>
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={onEnableJournal}
+                  >
+                    Save history locally
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
         </SheetHeader>
 
         <div
