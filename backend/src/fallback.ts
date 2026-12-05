@@ -82,6 +82,17 @@ export function emergencyAssessment(c: Context) {
     a.gap = "linear";
     a.contradiction = true;
   } else if (
+    !a.steps.length &&
+    a.low === null &&
+    a.high === null &&
+    a.finalIndex === null &&
+    /\b(no idea|don't know|dont know|do not know|confused|unsure|help|stuck|understand|explain|how does|where do i start|how do i start|what is|what does)\b/.test(
+      s,
+    )
+  ) {
+    a.classification = "help";
+    a.gap = "foundations";
+  } else if (
     !/\b(binary|mid|middle|index|position|boundary|range|low|high|target|array|half|search|help|stuck)\b|^\s*\d+\s*$/.test(
       s,
     )

@@ -222,3 +222,12 @@ test("capacity and inactivity expiration bound storage", async () => {
   await assert.rejects(s.turn(r.runId, show()), { status: 410 });
   assert.ok(s.create(randomUUID()).runId);
 });
+
+test("beginner help request receives foundational guidance, never iterations hint", async () => {
+  const beginner = "i have no idea thats why i came here to understand";
+  const s = setup({ classification: "help", evidence: [beginner], gap: null, message: "" });
+  const r = await s.send(beginner);
+  assert.equal(r.messages.at(-1).action, "hint");
+  assert.equal(r.messages.at(-1).content, guidance.foundations[0]);
+  assert.notEqual(r.messages.at(-1).content, guidance.iterations[0]);
+});

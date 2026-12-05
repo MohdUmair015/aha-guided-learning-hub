@@ -17,7 +17,7 @@ export const assessmentSchema = z.strictObject({
   evidence: z.array(z.string().min(1).max(500)).max(12),
   gap: z.enum(gaps).nullable(),
   action: z.enum(["correct", "hint", "clarification", "redirect", "finish"]),
-  message: z.string().max(360),
+  message: z.string().max(480),
 });
 export type Assessment = z.infer<typeof assessmentSchema>;
 export interface Context {
@@ -65,6 +65,8 @@ export function correct(a: Assessment) {
 }
 export function gapOf(a: Assessment): Gap {
   if (a.gap) return a.gap;
+  if (a.classification === "help" && !a.steps.length && a.low === null && a.high === null)
+    return "foundations";
   if (!a.steps.length && a.finalIndex !== null) return "answerOnly";
   if (a.low !== 0 || a.high !== 8) return "bounds";
   if (a.steps.length !== 3) return "iterations";

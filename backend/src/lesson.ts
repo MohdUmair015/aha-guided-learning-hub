@@ -15,6 +15,7 @@ export const solution = {
 };
 
 export const gaps = [
+  "foundations",
   "linear",
   "bounds",
   "midpoint",
@@ -30,6 +31,11 @@ export type Gap = (typeof gaps)[number];
 
 // First scaffold, more specific scaffold, one practice recommendation.
 export const guidance: Record<Gap, [string, string, string]> = {
+  foundations: [
+    "Binary search works on a sorted array by checking the middle element first so each step cuts the search space in half. To begin, which two indices mark the very first and last positions of the array?",
+    "Start by marking the first index and the last index as your initial boundaries, then average them and round down to find the middle index. What element sits at that first middle position?",
+    "Begin by writing the first and last indices of the array, then find the middle element before deciding which half to keep.",
+  ],
   linear: [
     "Which position could you inspect to compare the two halves?",
     "Mark the two ends and take the floor of their average. How does the value there compare with the target?",

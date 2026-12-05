@@ -223,3 +223,47 @@ test("second generated hint must add a concrete scaffold and avoid repeating the
   )(c);
   assert.equal(r.assessment.message, question);
 });
+
+test("permits brief concept-grounded explanations followed by a Socratic question", async () => {
+  const beginner = "i have no idea thats why i came here to understand";
+  for (const [learner, explanation] of [
+    [
+      beginner,
+      "Binary search works on a sorted array by checking the middle element first so each step cuts the search space in half. Which two indices mark the start and end of the array?",
+    ],
+    [
+      "what do low and high mean?",
+      "Low and high are the boundary indices that mark the current search range in the array. What are the first and last indices before your first comparison?",
+    ],
+    [
+      "how do I calculate mid?",
+      "To find the middle index, add the low and high boundary indices, divide by two, and round down. Which index does that give for the full array?",
+    ],
+  ]) {
+    const r = await gatewayEvaluator("k", "m", async () =>
+      structured({
+        classification: "help",
+        evidence: [learner],
+        gap: "foundations",
+        action: "hint",
+        message: explanation,
+      }),
+    )(context(learner));
+    assert.equal(r.fallback, false);
+    assert.equal(r.assessment.message, explanation);
+  }
+});
+
+test("fallback recognizes beginner confusion as foundational help, not off-topic or iterations", async () => {
+  const beginner = "i have no idea thats why i came here to understand";
+  const r = await gatewayEvaluator(
+    "k",
+    "m",
+    async () => new Response("", { status: 429 }),
+  )(context(beginner));
+  assert.equal(r.fallback, true);
+  assert.equal(r.assessment.classification, "help");
+  assert.equal(r.assessment.gap, "foundations");
+  assert.equal(r.assessment.action, "hint");
+  assert.match(r.assessment.message, /sorted array/i);
+});
