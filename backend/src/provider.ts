@@ -104,6 +104,18 @@ function validateAssessment(a: Assessment, c: Context) {
   }
   if (a.action !== expectedAction(a, c)) throw new Error("action is not permitted");
 }
+function validationErrorCategory(err: unknown) {
+  if (err instanceof SyntaxError) return "invalid_json";
+  if (err instanceof z.ZodError) return "schema_mismatch";
+  if (err instanceof Error) {
+    if (err.message === "ungrounded assessment") return "ungrounded_evidence";
+    if (err.message === "missing learner evidence") return "missing_evidence";
+    if (err.message === "missing trace evidence") return "missing_trace_evidence";
+    if (err.message === "action is not permitted") return "action_not_permitted";
+    if (err.message === "Incomplete Gemini response") return "incomplete_response";
+  }
+  return "validation_error";
+}
 class Unavailable extends Error {}
 export class ProviderError extends Error {}
 
@@ -409,7 +421,7 @@ function evaluateWith(
               event: "assessment_validation_error",
               turn: c.turn,
               attempt: attempt + 1,
-              reason: err instanceof Error ? err.message : "unknown",
+              category: validationErrorCategory(err),
             }),
           );
           if (attempt)

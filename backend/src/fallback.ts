@@ -86,9 +86,13 @@ export function emergencyAssessment(c: Context) {
     a.low === null &&
     a.high === null &&
     a.finalIndex === null &&
-    /\b(no idea|don't know|dont know|do not know|confused|unsure|help|stuck|understand|explain|how does|where do i start|how do i start|what is|what does)\b/.test(
+    (/\b(no idea|don't know|dont know|do not know|confused|unsure|stuck|where do i start|how do i start|came here to understand|help me understand)\b/.test(
       s,
-    )
+    ) ||
+      (/\b(help|understand|explain|how does|what is|what does)\b/.test(s) &&
+        /\b(binary|search|mid|middle|midpoint|low|high|index|indices|array|target|bound|bounds|boundary|boundaries|range|half|halves|this|it)\b/.test(
+          s,
+        )))
   ) {
     a.classification = "help";
     a.gap = "foundations";

@@ -266,6 +266,15 @@ test("fallback recognizes beginner confusion as foundational help, not off-topic
   assert.equal(r.assessment.gap, "foundations");
   assert.equal(r.assessment.action, "hint");
   assert.match(r.assessment.message, /sorted array/i);
+
+  const offTopic = await gatewayEvaluator(
+    "k",
+    "m",
+    async () => new Response("", { status: 429 }),
+  )(context("What is the capital of France?"));
+  assert.equal(offTopic.fallback, true);
+  assert.equal(offTopic.assessment.classification, "offTopic");
+  assert.equal(offTopic.assessment.action, "redirect");
 });
 
 test("permits conceptual why explanation for low and high boundaries", async () => {
