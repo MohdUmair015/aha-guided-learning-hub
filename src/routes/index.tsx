@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Sprout, Sparkles } from "lucide-react";
-import { useEffect, useState, type ComponentType } from "react";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ConceptCard } from "@/features/tutor/concept-card";
-import { Practice } from "@/features/tutor/practice";
 import { TutorWorkspace } from "@/features/tutor/tutor-workspace";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Explore Binary Search · Aha! — Discover why." },
+      { title: "Aha! · Your AI Learning Companion" },
       {
         name: "description",
         content:
           "Explore Binary Search with a patient Socratic tutor. Share your thinking, build understanding, and discover why.",
       },
-      { property: "og:title", content: "Explore Binary Search · Aha!" },
+      { property: "og:title", content: "Aha! · Your AI Learning Companion" },
       {
         property: "og:description",
         content:
@@ -26,6 +26,11 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 function Index() {
+  const [begun, setBegun] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (begun) workspace.current?.focus();
+  }, [begun]);
   const [Preview, setPreview] = useState<ComponentType | null>(null);
   useEffect(() => {
     if (
@@ -45,55 +50,41 @@ function Index() {
       >
         Skip to learning
       </a>
-      <header className="h-24 flex items-center justify-between border-b">
-        <a href="/" aria-label="Aha! home" className="flex items-center gap-4">
-          <span className="brand">
-            Aha<span className="italic">!</span>
-          </span>
-          <span className="hidden sm:block w-px h-6 bg-border" />
-          <span className="hidden sm:block text-xs text-muted-foreground">Discover why.</span>
+      <header className="h-20 flex items-center justify-between border-b">
+        <a href="/" aria-label="Aha! home" className="brand">
+          Aha<span className="italic">!</span>
         </a>
-        <ConceptCard />
+        {(begun || Preview) && <ConceptCard />}
       </header>
       <main id="learning">
-        <section className="py-11 sm:py-12 flex items-center justify-between gap-6 gentle-enter">
-          <div>
-            <p className="eyebrow text-primary flex items-center gap-2 mb-4">
-              <Sparkles className="size-3" />
-              Small steps. Real understanding.
-            </p>
-            <h1 className="editorial-title">
-              Let’s explore <span className="text-primary italic">Binary Search.</span>
-            </h1>
-            <p className="text-sm text-muted-foreground mt-4 leading-7 max-w-xl">
-              Not just the right answer. The thinking that gets you there.
-              <br className="hidden sm:block" /> Let’s work through one idea, together.
-            </p>
-          </div>
+        {begun || Preview ? (
           <div
-            className="hidden md:flex flex-col items-center pr-5 text-primary"
-            aria-hidden="true"
+            ref={workspace}
+            tabIndex={-1}
+            aria-label="Binary Search learning workspace"
+            className="py-4 sm:py-8"
           >
-            <Sprout strokeWidth={0.9} className="size-20 -rotate-12" />
-            <span className="font-display italic text-xs mt-3 text-muted-foreground">
-              Room to grow.
-            </span>
+            {Preview ? <Preview /> : <TutorWorkspace />}
           </div>
-        </section>
-        <div className="workspace pb-12 gentle-enter">
-          <Practice />
-          {Preview ? <Preview /> : <TutorWorkspace />}
-        </div>
+        ) : (
+          <section className="py-16 sm:py-24 max-w-xl mx-auto gentle-enter">
+            <h1 className="editorial-title">
+              Your AI <span className="text-primary italic">Learning Companion.</span>
+            </h1>
+            <p className="text-sm text-muted-foreground mt-4 leading-7 max-w-md">
+              Share your reasoning with Aha! and get guidance on the steps you’re still working
+              through.
+            </p>
+            <p className="mt-8 text-sm">
+              <span className="text-muted-foreground">Current lesson</span> ·{" "}
+              <strong>Binary Search</strong>
+            </p>
+            <Button variant="tutor" className="mt-5" onClick={() => setBegun(true)}>
+              Begin Learning <ArrowRight aria-hidden="true" />
+            </Button>
+          </section>
+        )}
       </main>
-      <footer className="border-t flex flex-wrap justify-between gap-3 py-6 text-[10px] text-muted-foreground">
-        <span className="flex items-center gap-2">
-          <Sprout className="size-3.5 text-primary" />
-          <span>
-            Aha! <span className="mx-1">·</span> Discover why.
-          </span>
-        </span>
-        <span>Made for curious minds, one aha at a time.</span>
-      </footer>
     </div>
   );
 }

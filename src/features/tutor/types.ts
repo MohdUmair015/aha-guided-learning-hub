@@ -11,6 +11,7 @@ export interface ConversationMessage {
   id: string;
   role: "tutor" | "learner";
   content: string;
+  fallback?: boolean | undefined;
   action?: TutorAction | undefined;
 }
 export interface SolutionIteration {
@@ -39,6 +40,7 @@ export interface RunState {
   clarificationUsed: boolean;
   messages: ConversationMessage[];
   permittedActions: { submitAttempt: boolean; showSolution: boolean };
+  fallbackUsed?: boolean | undefined;
   solutionAuthorized: boolean;
   summary?: UnderstandingSummary | undefined;
   solution?: WorkedSolution | undefined;
@@ -60,12 +62,14 @@ export const runSchema = z
         id: z.string(),
         role: z.enum(["tutor", "learner"]),
         content: z.string(),
+        fallback: z.boolean().optional(),
         action: z
           .enum(["greeting", "clarification", "hint", "redirect", "correct", "solution"])
           .optional(),
       }),
     ),
     permittedActions: z.object({ submitAttempt: z.boolean(), showSolution: z.boolean() }),
+    fallbackUsed: z.boolean().optional(),
     solutionAuthorized: z.boolean(),
     summary: z
       .object({

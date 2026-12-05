@@ -5,4 +5,4 @@
 - [x] Prepare authorized results and solution views without reference answer.
 - [x] Test rules, desktop/mobile interactions, and save changes.
 - [x] Add explicitly identified development-only state previews requested in follow-up.
-- Backend deployment is outside this frontend scope; the user will configure VITE_API_BASE_URL after deploying it.
+- [x] Implement and test the separate Express tutoring service and prepare Render and Vercel deployment settings. See the README for live-provider verification.

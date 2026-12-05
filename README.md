@@ -1,26 +1,109 @@
-# Aha Guided Learning Hub
+# Aha! — AI Learning Companion
 
-Implement exactly the screenshot and nothing else
+## Project description
 
-This project was built with [Lovable](https://lovable.dev).
+Aha! is an AI learning companion that guides learners through the supplied Binary Search exercise. Learners trace a sorted array in their own words or as a table. A generative model reads their attempts, identifies gaps such as confusing a position with its value, and asks a question about the step that needs attention. The server checks the model’s assessment against the Concept Card and enforces the three-turn limit. Each run ends with an evidence-based understanding label and one next step. Learners who request the solution or reach their final unsuccessful attempt can step through the remaining ranges and middle elements visually.
 
-**Live app**: https://aha-guided-learning-hub.lovable.app
+## Architecture
 
-## Build with Lovable
+```mermaid
+flowchart LR
+  UI["React + TypeScript · Vite / TanStack Start on Vercel"] -->|Anonymous run ID and request ID| API["Express + TypeScript on Render"]
+  API <--> RAM["Expiring in-memory runs"]
+  API -->|Card, history and learner attempt| AI["Gemini Developer API · generateContent"]
+  AI -->|Structured assessment| VALID["Zod and evidence checks"]
+  VALID --> API
+  API -->|Authoritative public snapshot| UI
+```
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/01ae5727-a081-4024-a934-fd6ae84d3e5d).
+The browser calls `GET /health`, `POST /api/runs` and `POST /api/runs/:runId/turn`. The private prompt, reference trace and evidence stay in the service. An authorized final snapshot contains the worked solution. The browser validates snapshots, renders text through React and retries the original request ID after ambiguous network failures. [API contract](src/features/tutor/API_CONTRACT.md)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Run locally
 
-## Development
+Use Node 24 and Bun. Install the frontend from the repository root with `bun install --frozen-lockfile`. Copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL=http://localhost:3001`.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+In a second terminal:
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+cd backend
+npm ci
+cp .env.example .env
+# Fill in the server variables described below.
 npm run dev
 ```
+
+From the root, run `bun run dev --port 5173`. Open `http://localhost:5173`. The public workspace is at `/`. Choose **Begin Learning** to open the tutor. The active workspace keeps the array and target visible, with the five requirements under **What to include** and the Concept Card in a drawer. When the backend authorizes the solution, the completed view shows the worked table, an opt-in animated dry run, and the personalized next step. **Start New Run** returns to the active workspace with a fresh session. Local development also supports `/?preview=states` for clearly marked synthetic layouts. The production build removes the fixture module.
+
+| Variable | Where | Value |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | Frontend, at build time | Public HTTPS origin of the Render service, or `http://localhost:3001` locally |
+| `GEMINI_API_KEY` | Backend secret | Gemini Developer API key for your free-tier Google AI Studio project |
+| `AI_MODEL` | Backend | `gemini-3.1-flash-lite`, or another supported Gemini model available on your project’s free tier |
+| `ALLOWED_ORIGINS` | Backend | Comma-separated exact frontend origins, including scheme, without trailing slashes. For local use, `http://localhost:5173` |
+| `PORT` | Backend | Render supplies this. Defaults to `3001` locally |
+
+Render calls Google’s native `generateContent` endpoint over HTTPS using the `x-goog-api-key` header. It sends a private system instruction, a separate learner-data message and the assessment JSON schema. It reads the completed candidate’s text, discards thought parts and validates the assessment locally. Existing Lovable deployments may continue using `LOVABLE_API_KEY` and their gateway model ID. A configured `GEMINI_API_KEY` always selects Google, including when both keys exist. Retries stay with the selected provider. [Gemini API reference](https://ai.google.dev/api/generate-content)
+
+## Tutoring and assessment
+
+The private system prompt supplies the card, marking key, misconception categories, hint progression, neutral wording and disclosure limits. A separate JSON message carries the learner’s history, current attempt and permitted actions. The model extracts the learner’s boundaries, middle indices and values, updates, result and count. It identifies contradictions, cites short verbatim evidence and drafts a targeted guiding question. Missing facts remain unknown. Prior attempts can supply context for a correction. An index alone is insufficient. The exercise does not require a complexity analysis.
+
+The service checks the structured response, evidence, action and hint wording before committing a turn. Clarifications and redirects use fixed, clue-free wording. Hint checks restrict the vocabulary and reject worked quantities, unrelated text and exact repetitions. An invalid assessment gets one correction attempt. An otherwise valid diagnosis with a repeatedly unsafe hint uses a reviewed question for that diagnosis. Unusable assessments produce a retryable error and leave the run untouched.
+
+| Learner action | Server response |
+| --- | --- |
+| Complete trace | End immediately. **Demonstrated Understanding** before a hint, **Developing** after a hint |
+| Ambiguous first attempt | One optional neutral clarification. One hint remains for the entire run |
+| Partial trace, incorrect reasoning or request for help | A targeted hint on turns one or two. The second hint adds a concrete procedure |
+| Empty, unrelated or instruction-overriding message | A brief redirect. The turn counts and the hint count stays unchanged |
+| Show Solution control or a plain request such as “Show me the answer” | Consume the turn, authorize the trace and finish with **Getting Started** |
+| Unsuccessful third turn | Authorize the trace and finish with **Getting Started**, including a redirect for invalid input |
+
+The summary uses observed reasoning and gives one recommendation. When no gap was observed, it suggests tracing an absent target. A fresh run gets a new ID, history and assessment. Replays return the original snapshot, and overlapping distinct submissions receive HTTP 409.
+
+## Failure handling and privacy
+
+Each submission allows at most two provider calls. A Gemini call has an 18-second deadline. The legacy gateway deadline is 12 seconds. Temporary transport failures, timeouts and service errors can trigger the deterministic emergency reader. Quota exhaustion triggers it immediately. The UI marks each affected response and the run summary. The emergency reader recognises common labelled traces and numeric tables and has narrower language coverage than the model. Missing credentials prevent startup. Authentication or model configuration errors and repeatedly malformed responses surface as errors.
+
+One process holds up to 1,000 runs for 30 minutes of inactivity. A restart or service sleep can discard runs. Keep a single backend instance. The service accepts up to 4,000 UTF-16 code units per learner message and 32 KiB per JSON body. It limits API traffic to 24 requests per client and 180 total per minute. Run IDs are random bearer capabilities. No account, database or student profile is used. The app sends learner text to the selected AI provider for assessment. Application logs omit learner text and credentials. Google’s free-tier terms apply to data sent to Gemini. Use only practice answers and keep personal information out of submissions. [Gemini API terms](https://ai.google.dev/gemini-api/terms) Input filtering, evidence checks and constrained output reduce injection and disclosure risk; semantic grading can still make mistakes.
+
+## Verification
+
+```sh
+# Repository root
+bun run test
+bun run build
+# Backend
+cd backend
+npm test
+npm run build
+```
+
+The automated suites exercise tutor decisions, stable retries, cross-origin requests, provider failures, validation and the authorized walkthrough. Provider responses in these suites are mocked.
+
+### Test live Gemini
+
+1. In Google AI Studio, select your project, confirm it has free-tier access and create a Gemini API key. Google lists standard input and output for `gemini-3.1-flash-lite` as free on the Free Tier. Model access and rate limits depend on your project. [AI Studio keys](https://aistudio.google.com/apikey) · [Model capabilities](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) · [Free-tier pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite)
+2. From the repository root run `cd backend`, then `npm ci`. On first setup, copy `.env.example` to `.env`. Edit the gitignored file locally to set `GEMINI_API_KEY` to your key and `AI_MODEL=gemini-3.1-flash-lite`. An existing backend environment with those variables also works.
+3. Run `npm run smoke:gemini` from `backend`. This exercises the same provider, grading and session code used by Render. It runs five fresh scenarios covering the organizer’s three samples, an equivalent table and an off-topic request. Expect a zero exit status and the live-provider success message. A missing key exits with code 2 before any request. A quota fallback, incorrect grading, or invalid provider output fails the check. The command explicitly requires Google even if a legacy key is present.
+4. To check the UI locally, run `npm start` in that backend terminal after the smoke build. From the root in another terminal, run `bun run dev --port 5173` with `VITE_API_BASE_URL=http://localhost:3001` in `.env.local`. Submit the partial trace, then a complete correction. Check for a targeted hint, the **Developing** summary and no fallback notice.
+
+## Deployment
+
+1. Commit the implementation and push a new commit to the branch both hosts will build. Select that branch in each host. Create a **Render Free Web Service** using [render.yaml](render.yaml) or enter the settings below. In Render’s Environment settings, set `GEMINI_API_KEY` as a secret, `AI_MODEL=gemini-3.1-flash-lite` and `ALLOWED_ORIGINS` to the exact Vercel HTTPS origin. For a first deployment before the frontend URL is assigned, use your local development origin temporarily. The service listens on `0.0.0.0:$PORT`. Confirm its public `/health` returns `{"status":"ok"}`.
+2. Import the same repository into **Vercel Hobby**. Set the Render URL in `VITE_API_BASE_URL` before building. Add the resulting exact Vercel origin to Render’s `ALLOWED_ORIGINS`. Preview deployments need their own explicitly allowed origins.
+3. Open the public root in a clean browser, choose **Begin Learning**, and submit a partial trace, then a corrected trace. Start a fresh run and verify Show Solution. Confirm a genuine model response before the judging demo. The browser allows 75 seconds per request for a sleeping Render service and retains the draft for retry.
+
+| Setting | Render | Vercel |
+| --- | --- | --- |
+| Root | `backend` | Repository root (`.`) |
+| Runtime | Node 24, one instance | Node 24, TanStack Start |
+| Install | Included in build | `bun install --frozen-lockfile` |
+| Build | `npm ci --include=dev && npm run build` | `bun run build` |
+| Start / output | `npm start`, health path `/health` | Framework default output, no start command or output override. Nitro emits `.vercel/output` |
+
+Live deployment requires the participant’s hosting accounts, Gemini project access and verified no-cost usage. Render’s free service can sleep. [Render Free](https://render.com/docs/free) · [Vercel deployment](https://vercel.com/changelog/you-can-now-deploy-lovable-apps-to-vercel)
+
+## Repository history
+
+The parentless root commit `5f535ad` is attributed to Lovable as both author and committer on December 1, 2026 at 14:59:15 IST. Its subject identifies a TanStack Start template. It adds 77 starter files, including shared UI components, framework tooling and a placeholder home page. The first commit that adds `src/features/tutor` is `f1d140b` on December 5 at 10:25:20 IST. This establishes the origin of the earlier timestamp. The competition’s rules about templates and the event window remain an eligibility question for the organizers. [Template commit](https://github.com/MohdUmair015/aha-guided-learning-hub/commit/5f535adc1f898fea1b0f7fd2c4d0865b87566f40) · [First tutor workspace commit](https://github.com/MohdUmair015/aha-guided-learning-hub/commit/f1d140bbf5db2e28602a065a6cf7d5a4e40928b6)

@@ -7,15 +7,13 @@ import {
   LoaderCircle,
   RotateCcw,
   AlertCircle,
-  Heart,
-  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTutor } from "./use-tutor";
 import { canShowSolution, canSubmit } from "./types";
 import { Understanding } from "./understanding";
-import { PracticeArray } from "./practice";
+import { Practice } from "./practice";
 
 export function TutorWorkspace() {
   const tutor = useTutor();
@@ -31,6 +29,12 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [run?.messages, pending]);
   const completed = run?.status === "completed";
+  const wasCompleted = useRef(false);
+  const tutorHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (wasCompleted.current && !completed) tutorHeading.current?.focus();
+    wasCompleted.current = completed;
+  }, [completed]);
   const allowAttempt = !pending && !error && !completed && (run ? canSubmit(run) : true);
   const allowSolution = !pending && !error && canShowSolution(run);
   const sendAttempt = () => {
@@ -40,69 +44,71 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
     });
   };
   return (
-    <section aria-labelledby="tutor-heading">
-      {!completed && (
-        <div className="mobile-practice">
-          <div className="flex justify-between mb-2 text-[10px] text-muted-foreground">
-            <span>Your practice array</span>
-            <span className="text-primary font-semibold">Target: 31</span>
-          </div>
-          <PracticeArray />
-        </div>
-      )}
+    <section
+      className={completed ? "completed-workspace" : "workspace"}
+      aria-labelledby={completed ? "understanding-heading" : "tutor-heading"}
+    >
+      {!completed && <Practice />}
       <div className="tutor-panel">
-        <header className="flex justify-between items-center gap-2 p-5 border-b">
-          <div className="flex gap-3 items-center">
-            <span className="size-10 rounded-full flex items-center justify-center bg-sage text-primary">
-              <Sprout className="size-5" />
-            </span>
-            <div>
-              <h2 id="tutor-heading" className="text-sm font-semibold">
-                Your thinking partner
-              </h2>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                A little guidance. Your own discovery.
-              </p>
+        {!completed && (
+          <>
+            <header className="flex justify-between items-center gap-2 p-5 border-b">
+              <div className="flex gap-3 items-center">
+                <span className="size-10 rounded-full flex items-center justify-center bg-sage text-primary">
+                  <Sprout className="size-5" />
+                </span>
+                <div>
+                  <h2
+                    id="tutor-heading"
+                    ref={tutorHeading}
+                    tabIndex={-1}
+                    className="text-sm font-semibold"
+                  >
+                    Your Aha! tutor
+                  </h2>
+                </div>
+              </div>
+              <span className="flex gap-1.5 items-center text-[10px] text-muted-foreground">
+                {connected ? (
+                  <>
+                    <span className="size-1.5 rounded-full bg-primary" />
+                    Connected
+                  </>
+                ) : pending ? (
+                  "Connecting…"
+                ) : (
+                  "Ready when you are"
+                )}
+              </span>
+            </header>
+            <div className="flex items-center justify-between gap-2 px-6 py-4 border-b bg-background/60">
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-muted-foreground">
+                  {run ? `Attempt ${run.turnsUsed + 1} of 3` : "Up to 3 attempts"}
+                </span>
+                <div className="flex gap-1.5" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className={`attempt-dot ${run && i < run.turnsUsed ? "used" : run && i === run.turnsUsed && !completed ? "current" : ""}`}
+                    />
+                  ))}
+                </div>
+              </div>
+              <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                <Lightbulb className="size-3.5" />
+                {run
+                  ? `${run.hintsRemaining} ${run.hintsRemaining === 1 ? "hint" : "hints"} left`
+                  : "Hints —"}
+              </span>
             </div>
-          </div>
-          <span className="flex gap-1.5 items-center text-[10px] text-muted-foreground">
-            {connected ? (
-              <>
-                <span className="size-1.5 rounded-full bg-primary" />
-                Connected
-              </>
-            ) : pending ? (
-              "Connecting…"
-            ) : (
-              "Ready when you are"
-            )}
-          </span>
-        </header>
-        <div className="flex items-center justify-between gap-2 px-6 py-4 border-b bg-background/60">
-          <div className="flex items-center gap-3">
-            <span className="text-[11px] text-muted-foreground">
-              {run
-                ? completed
-                  ? "Run complete"
-                  : `Attempt ${run.turnsUsed + 1} of 3`
-                : "Up to 3 attempts"}
-            </span>
-            <div className="flex gap-1.5" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className={`attempt-dot ${run && i < run.turnsUsed ? "used" : run && i === run.turnsUsed && !completed ? "current" : ""}`}
-                />
-              ))}
-            </div>
-          </div>
-          <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <Lightbulb className="size-3.5" />
-            {run
-              ? `${run.hintsRemaining} ${run.hintsRemaining === 1 ? "hint" : "hints"} left`
-              : "Hints —"}
-          </span>
-        </div>
+          </>
+        )}
+        {run?.fallbackUsed && (
+          <p role="status" className="px-6 py-3 bg-warm text-xs">
+            AI service interruption · This run used rule-based fallback guidance.
+          </p>
+        )}
         {completed && run ? (
           <Understanding
             run={run}
@@ -122,19 +128,10 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
               aria-live="polite"
               className="message-space px-6 pt-6 pb-3"
             >
-              <div className="flex items-center gap-2 mb-3">
-                <Sprout className="size-3.5 text-primary" />
-                <span className="text-[10px] font-semibold text-primary">AHA! TUTOR</span>
-              </div>
               {!run?.messages.length && (
-                <div className="tutor-message">
-                  <p className="font-display text-lg mb-2">Hello, curious mind.</p>
-                  <p>
-                    Take a breath, take your time, and share your thinking. This is a space to
-                    explore, not a race to the answer.
-                  </p>
-                  <p className="mt-2">Whenever you’re ready, I’m here.</p>
-                </div>
+                <p className="tutor-message">
+                  How would you trace the search? Share your first attempt or ask for a hint.
+                </p>
               )}
               {run?.messages.map((message) => (
                 <div
@@ -142,7 +139,11 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
                   className={message.role === "learner" ? "ml-8 mt-5" : "mr-4 mt-5"}
                 >
                   <span className="text-[10px] font-semibold text-muted-foreground block mb-2">
-                    {message.role === "learner" ? "YOU" : "AHA! TUTOR"}
+                    {message.role === "learner"
+                      ? "YOU"
+                      : message.fallback
+                        ? "FALLBACK TUTOR"
+                        : "AHA! TUTOR"}
                   </span>
                   <div
                     className={
@@ -160,7 +161,9 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
               {pending && (
                 <p className="flex gap-2 items-center mt-5 text-xs text-muted-foreground">
                   <LoaderCircle className="size-3.5 animate-spin" />
-                  {run ? "Your tutor is thinking…" : "Connecting to your tutor…"}
+                  {run
+                    ? "Your tutor is thinking…"
+                    : "Connecting to your tutor… The service may take a minute to wake up."}
                 </p>
               )}
             </div>
@@ -180,13 +183,10 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
                 className="composer"
                 placeholder="I would start by…"
                 value={draft}
-                disabled={pending}
+                maxLength={4000}
+                disabled={pending || Boolean(error)}
                 onChange={(event) => setDraft(event.target.value)}
-                aria-describedby="response-note"
               />
-              <p id="response-note" className="text-[10px] text-muted-foreground mt-2.5">
-                Rough thoughts are welcome. Understanding comes one step at a time.
-              </p>
               {error && (
                 <div
                   role="alert"
@@ -207,6 +207,20 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
                     <RotateCcw className="size-3" />
                     Retry connection
                   </Button>
+                  {run && (
+                    <Button
+                      type="button"
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => {
+                        setConfirmSolution(false);
+                        setDraft("");
+                        startNewRun();
+                      }}
+                    >
+                      Start New Run
+                    </Button>
+                  )}
                 </div>
               )}
               <div className="flex justify-between items-center gap-2 mt-5">
@@ -263,16 +277,6 @@ export function TutorWorkspaceView({ tutor }: { tutor: ReturnType<typeof useTuto
           </>
         )}
       </div>
-      <p className="flex items-center justify-center gap-2 mt-4 text-[11px] text-muted-foreground">
-        <Heart className="size-3" />
-        No scores. No pressure. Just a little more understanding.
-      </p>
-      {completed && (
-        <p className="sr-only">
-          <Check />
-          Run complete. No additional attempts permitted.
-        </p>
-      )}
     </section>
   );
 }

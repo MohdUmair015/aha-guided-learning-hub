@@ -213,13 +213,17 @@
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: 54px;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.55fr);
+  gap: 36px;
   align-items: start;
 }
 .practice {
   position: sticky;
-  top: 28px;
+  top: 20px;
+}
+.completed-workspace {
+  max-width: 760px;
+  margin-inline: auto;
 }
 .array-grid {
   display: grid;
@@ -235,6 +239,42 @@
   background: var(--card);
   font-size: 17px;
   font-weight: 600;
+  transition:
+    background-color 360ms ease,
+    color 360ms ease,
+    border-color 360ms ease,
+    transform 360ms ease;
+}
+.array-active {
+  background: var(--sage);
+}
+.array-found {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+.array-excluded {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+  border-style: dashed;
+  transform: scale(0.88);
+}
+.array-middle {
+  color: var(--primary);
+  background: var(--sage);
+  border: 2px solid var(--primary);
+}
+.array-markers {
+  text-align: center;
+  color: var(--primary);
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 600;
+  min-height: 2.4em;
+}
+.array-markers span {
+  animation: gentle-enter 300ms ease-out both;
 }
 .array-index {
   text-align: center;
@@ -295,9 +335,6 @@
 .gentle-enter {
   animation: gentle-enter 450ms ease-out both;
 }
-.mobile-practice {
-  display: none;
-}
 @keyframes gentle-enter {
   from {
     opacity: 0;
@@ -314,7 +351,7 @@
   }
   .workspace {
     gap: 28px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
   }
   .editorial-title {
     font-size: 38px;
@@ -332,24 +369,24 @@
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+    gap: 12px;
   }
   .editorial-title {
     font-size: 32px;
-  }
-  .practice {
-    position: static;
   }
   .array-cell {
     font-size: 16px;
   }
   .message-space {
-    min-height: 210px;
+    min-height: 155px;
+  }
+  .composer {
+    min-height: 104px;
   }
   .brand {
     font-size: 34px;
   }
-  .mobile-practice {
+  .practice {
     display: block;
     position: sticky;
     top: 0;
@@ -357,13 +394,16 @@
     background: var(--background);
     padding: 12px 0;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 16px;
   }
-  .mobile-practice .array-cell {
+  .practice-requirements {
+    max-height: 25vh;
+    overflow-y: auto;
+  }
+  .practice .array-cell {
     font-size: 13px;
     aspect-ratio: 1.25;
   }
-  .mobile-practice .array-index {
+  .practice .array-index {
     margin-top: 5px;
     font-size: 9px;
   }

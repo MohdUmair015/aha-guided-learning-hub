@@ -81,15 +81,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Aha! — Discover why." },
+      { title: "Aha! · Your AI Learning Companion" },
       {
         name: "description",
-        content: "A thoughtful space to learn programming through genuine understanding.",
+        content: "Work through Binary Search with an AI tutor that follows your reasoning.",
       },
-      { property: "og:title", content: "Aha! — Discover why." },
+      { property: "og:title", content: "Aha! · Your AI Learning Companion" },
       {
         property: "og:description",
-        content: "A thoughtful space to learn programming through genuine understanding.",
+        content: "Work through Binary Search with an AI tutor that follows your reasoning.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

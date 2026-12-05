@@ -31,6 +31,8 @@ use the editor.
 
 ## Application architecture
 
+- The separate Render tutoring service supports direct Gemini Developer API calls with server-only `GEMINI_API_KEY` and `AI_MODEL`. Lovable gateway integration remains available for existing deployments.
+
 - Keep the single learning workspace at `/` and reusable tutoring UI in `src/features/tutor`; this preserves a focused experience.
 - Use the centralized browser API client with `VITE_API_BASE_URL` for the separate tutoring service; no local evaluation or model calls may substitute for it.
 - Treat validated backend run snapshots as the only authority for counters, permitted actions, assessments, and authorized solutions; this avoids leaking answers or inventing progress.

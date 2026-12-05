@@ -20,7 +20,7 @@ async function request(path: string, method: "GET" | "POST", body?: unknown): Pr
       "configuration",
     );
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
+  const timeout = setTimeout(() => controller.abort(), 75000);
   try {
     const response = await fetch(`${baseUrl}${path}`, {
       method,
@@ -28,6 +28,21 @@ async function request(path: string, method: "GET" | "POST", body?: unknown): Pr
       headers: { "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    if (response.status === 410)
+      throw new TutorApiError(
+        "This temporary run has expired. Start a new run to continue.",
+        "response",
+      );
+    if (response.status === 429)
+      throw new TutorApiError(
+        "The tutor is handling several requests. Please retry in a minute.",
+        "response",
+      );
+    if (response.status === 502)
+      throw new TutorApiError(
+        "The tutor could not assess this response. Your turn is saved for a retry.",
+        "response",
+      );
     if (!response.ok)
       throw new TutorApiError(
         "We couldn’t reach your tutor. Your response is still here. Please try again.",

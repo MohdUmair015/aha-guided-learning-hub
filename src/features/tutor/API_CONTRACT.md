@@ -1,6 +1,6 @@
 # External tutor integration
 
-Set the public `VITE_API_BASE_URL` before building. The frontend remains a TanStack Start/Vite app; it can be hosted with a compatible deployment adapter. The separate Node/Express service is not implemented here. There is no local AI evaluation, answer fixture, persistence, or model key.
+Set the public `VITE_API_BASE_URL` before building. The TanStack Start/Vite app builds for Vercel and talks to the Express service in `backend/` on Render. Request IDs must be UUIDs. Attempt messages may contain up to 4,000 UTF-16 code units.
 
 ## Requests
 
@@ -16,8 +16,9 @@ See `types.ts` for the exact interfaces and validation. Return a full snapshot, 
 
 - `runId`, `status` (`active` or `completed`)
 - `turnsUsed` (0–3), `hintsUsed` (0–2), `hintsRemaining`, `clarificationUsed`
-- `messages`: ordered `{ id, role: "tutor" | "learner", content, action? }`
+- `messages`: ordered `{ id, role: "tutor" | "learner", content, action?, fallback? }`
 - `permittedActions`: `{ submitAttempt, showSolution }`
+- `fallbackUsed`: whether any turn used the emergency reader
 - `solutionAuthorized`: boolean
 - Completed run `summary`: `{ label, explanation, nextStep }`; exactly one next-step string, one of the three defined labels.
 - Authorized `solution`: `{ iterations: [{ low, high, mid, value, decision }], finalIndex, inspectedCount }`.
