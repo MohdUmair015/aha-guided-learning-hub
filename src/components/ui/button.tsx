@@ -9,6 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        tutor: "bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-5 shadow-none",
+        quiet: "text-muted-foreground hover:text-primary hover:bg-accent/50 shadow-none",
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:

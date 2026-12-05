@@ -1,0 +1,35 @@
+# External tutor integration
+
+Set the public `VITE_API_BASE_URL` before building. The frontend remains a TanStack Start/Vite app; it can be hosted with a compatible deployment adapter. The separate Node/Express service is not implemented here. There is no local AI evaluation, answer fixture, persistence, or model key.
+
+## Requests
+
+- `GET /health`: 2xx with JSON.
+- `POST /api/runs`: `{ "requestId": "uuid" }`, returns a complete `RunState`.
+- `POST /api/runs/:runId/turn`: `{ "action": "attempt", "message": "", "requestId": "uuid" }` or `{ "action": "solution", "requestId": "uuid" }`, returns a complete `RunState`.
+
+Empty messages are intentionally submitted. The backend MUST deduplicate `requestId` per operation/run and return the original result on retry. Configure CORS for the frontend origin and allow Content-Type. Treat anonymous run IDs as unguessable capabilities. Do not include reference solution text in messages or structured data unless the solution is authorized.
+
+## Responses
+
+See `types.ts` for the exact interfaces and validation. Return a full snapshot, not a delta:
+
+- `runId`, `status` (`active` or `completed`)
+- `turnsUsed` (0–3), `hintsUsed` (0–2), `hintsRemaining`, `clarificationUsed`
+- `messages`: ordered `{ id, role: "tutor" | "learner", content, action? }`
+- `permittedActions`: `{ submitAttempt, showSolution }`
+- `solutionAuthorized`: boolean
+- Completed run `summary`: `{ label, explanation, nextStep }`; exactly one next-step string, one of the three defined labels.
+- Authorized `solution`: `{ iterations: [{ low, high, mid, value, decision }], finalIndex, inspectedCount }`.
+
+The backend evaluates correctness; partial correctness remains incorrect. It consumes every learner submission including empty, off-topic, and injection-style messages; redirects do not use hints. It allows three turns, two hints, and at most one first-turn clarification. When clarification is used, only one hint remains available in the entire run. Correct answers complete immediately; explicit solution actions consume the current turn and complete; unsuccessful third turns complete with the authorized reference solution. Final labels are based on evidence, not scores: correct without hints = Demonstrated Understanding; correct after hints = Developing; worked solution required = Getting Started. No further actions are permitted after completion. Include complete conversation history so clarification timing can be validated. Counters remain historical after completion.
+
+The UI does not manufacture these transitions. Missing configuration and failed requests retain the learner draft and do not change counters. A retry repeats the exact operation and request ID. A new run resets all local conversation and assessment state and requests a fresh run.
+
+## Visual states
+
+The workspace includes neutral welcome, pending connection, pending turn, learner and tutor messages, clarification/hint/redirect messages, errors with retry, solution confirmation, all three summary labels, authorized solution table, and new-run reset. No simulated tutor response ships in the application.
+
+## Development-only fixtures
+
+In the local development server, open `/?preview=states` to inspect conversation, clarification, hint, redirect, connecting, thinking, connection error, all three final labels, and authorized solution layout. A conspicuous development notice identifies synthetic display data. Controls do not simulate learning or evaluate responses. Solution table previews contain no iteration data and use explicitly identified dummy totals, not the reference answer. Production builds eliminate the DEV-gated import; the normal application always uses the API client.

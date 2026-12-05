@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+
+- Keep the single learning workspace at `/` and reusable tutoring UI in `src/features/tutor`; this preserves a focused experience.
+- Use the centralized browser API client with `VITE_API_BASE_URL` for the separate tutoring service; no local evaluation or model calls may substitute for it.
+- Treat validated backend run snapshots as the only authority for counters, permitted actions, assessments, and authorized solutions; this avoids leaking answers or inventing progress.
+- Send stable request IDs for failed-operation retries, with backend idempotency support required; this prevents ambiguous failures from counting a learner action twice.
+- Keep synthetic visual fixtures behind a DEV-only dynamic import at `/?preview=states`; this makes all states inspectable without shipping a simulated tutor.

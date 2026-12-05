@@ -30,6 +30,11 @@
  */
 
 @theme inline {
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Lora", Georgia, serif;
+  --color-sage: var(--sage);
+  --color-warm: var(--warm);
+  --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -73,26 +78,30 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --radius: 0.5rem;
+  --background: oklch(0.979 0.009 88);
+  --foreground: oklch(0.308 0.023 156);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
+  --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.432 0.06 155);
+  --primary-foreground: oklch(1 0 0);
+  --sage: oklch(0.919 0.026 136);
+  --warm: oklch(0.949 0.013 86);
+  --warning: oklch(0.47 0.09 65);
+  --secondary: var(--sage);
+  --secondary-foreground: var(--primary);
+  --muted: var(--warm);
+  --muted-foreground: oklch(0.505 0.021 137);
+  --accent: var(--sage);
+  --accent-foreground: var(--primary);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
+  --border: oklch(0.893 0.014 86);
+  --input: var(--border);
+  --ring: var(--primary);
+  --shadow-tutor: 0 8px 32px oklch(0.308 0.023 156 / 0.045);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -152,5 +161,219 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  * {
+    letter-spacing: 0;
+  }
+  ::selection {
+    background: var(--sage);
+    color: var(--foreground);
+  }
+  button,
+  a,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+  }
+}
+
+.app-shell {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 48px;
+}
+.brand {
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 600;
+  color: var(--primary);
+  line-height: 1;
+}
+.editorial-title {
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+}
+.eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 54px;
+  align-items: start;
+}
+.practice {
+  position: sticky;
+  top: 28px;
+}
+.array-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 6px;
+}
+.array-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  font-size: 17px;
+  font-weight: 600;
+}
+.array-index {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin-top: 9px;
+}
+.tutor-panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--shadow-tutor);
+  overflow: hidden;
+}
+.message-space {
+  min-height: 228px;
+  max-height: 420px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.tutor-message {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0 8px 8px 8px;
+  padding: 18px 20px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.learner-message {
+  background: var(--sage);
+  border-radius: 8px 0 8px 8px;
+  padding: 14px 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.composer {
+  min-height: 126px;
+  padding: 16px;
+  border-color: var(--border);
+  background: var(--card);
+  box-shadow: none;
+  resize: vertical;
+  line-height: 1.7;
+}
+.attempt-dot {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.attempt-dot.used {
+  background: var(--primary);
+}
+.attempt-dot.current {
+  background: var(--sage);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.gentle-enter {
+  animation: gentle-enter 450ms ease-out both;
+}
+.mobile-practice {
+  display: none;
+}
+@keyframes gentle-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 900px) {
+  .app-shell {
+    padding: 0 28px;
+  }
+  .workspace {
+    gap: 28px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+  .editorial-title {
+    font-size: 38px;
+  }
+  .array-grid {
+    gap: 4px;
+  }
+  .array-cell {
+    font-size: 14px;
+  }
+}
+@media (max-width: 700px) {
+  .app-shell {
+    padding: 0 20px;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .editorial-title {
+    font-size: 32px;
+  }
+  .practice {
+    position: static;
+  }
+  .array-cell {
+    font-size: 16px;
+  }
+  .message-space {
+    min-height: 210px;
+  }
+  .brand {
+    font-size: 34px;
+  }
+  .mobile-practice {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--background);
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .mobile-practice .array-cell {
+    font-size: 13px;
+    aspect-ratio: 1.25;
+  }
+  .mobile-practice .array-index {
+    margin-top: 5px;
+    font-size: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

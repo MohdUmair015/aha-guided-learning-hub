@@ -1,0 +1,65 @@
+import { parseRunState, type RunState, type TurnInput } from "./types";
+
+const baseUrl = (import.meta.env["VITE_API_BASE_URL"] as string | undefined)
+  ?.trim()
+  .replace(/\/$/, "");
+export const isApiConfigured = Boolean(baseUrl);
+export class TutorApiError extends Error {
+  constructor(
+    message: string,
+    public readonly kind: "configuration" | "connection" | "response",
+  ) {
+    super(message);
+    this.name = "TutorApiError";
+  }
+}
+async function request(path: string, method: "GET" | "POST", body?: unknown): Promise<unknown> {
+  if (!baseUrl)
+    throw new TutorApiError(
+      "Your tutor isn’t connected yet. Your response is safe here; try again once the tutor is available.",
+      "configuration",
+    );
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (!response.ok)
+      throw new TutorApiError(
+        "We couldn’t reach your tutor. Your response is still here. Please try again.",
+        "response",
+      );
+    return await response.json();
+  } catch (error) {
+    if (error instanceof TutorApiError) throw error;
+    throw new TutorApiError(
+      "The connection took a little longer than expected. Your response is still here. Please try again.",
+      "connection",
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function readRun(path: string, body: unknown): Promise<RunState> {
+  const result = await request(path, "POST", body);
+  try {
+    return parseRunState(result);
+  } catch {
+    throw new TutorApiError(
+      "Your tutor sent an unexpected update. We’ve paused this run to keep your progress safe. Please retry.",
+      "response",
+    );
+  }
+}
+export const tutorApi = {
+  createRun: (requestId: string) => readRun("/api/runs", { requestId }),
+  submitTurn: (runId: string, input: TurnInput) =>
+    readRun(`/api/runs/${encodeURIComponent(runId)}/turn`, input),
+  health: async () => {
+    await request("/health", "GET");
+  },
+};
