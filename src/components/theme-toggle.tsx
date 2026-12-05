@@ -7,15 +7,20 @@ export function ThemeToggle() {
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
-    const preference = window.matchMedia("(prefers-color-scheme: dark)");
-    function syncTheme() {
-      const theme = root.dataset["themeChoice"] || (preference.matches ? "dark" : "light");
-      root.dataset["theme"] = theme;
-      setDark(theme === "dark");
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(themeStorageKey);
+    } catch {
+      // Ignore storage errors and fall back to document dataset or light.
     }
-    syncTheme();
-    preference.addEventListener("change", syncTheme);
-    return () => preference.removeEventListener("change", syncTheme);
+    const theme =
+      saved === "light" || saved === "dark"
+        ? saved
+        : root.dataset["themeChoice"] === "light" || root.dataset["themeChoice"] === "dark"
+          ? root.dataset["themeChoice"]
+          : "light";
+    root.dataset["theme"] = theme;
+    setDark(theme === "dark");
   }, []);
   function toggleTheme() {
     const root = document.documentElement;

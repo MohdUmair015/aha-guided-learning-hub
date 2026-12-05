@@ -6,7 +6,9 @@ export const initialThemeScript = `(() => {
   try { preference = localStorage.getItem("${themeStorageKey}"); } catch {}
   if (preference === "light" || preference === "dark") {
     root.dataset.themeChoice = preference;
+    root.dataset.theme = preference;
+  } else {
+    delete root.dataset.themeChoice;
+    root.dataset.theme = "light";
   }
-  root.dataset.theme = root.dataset.themeChoice ||
-    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 })()`;

@@ -23,23 +23,29 @@ Extract the learner's actual meaning across their attempts, taking their latest 
 Accept tables, notation, implicit updates via adjacent ranges, number words and equivalent prose.
 Extract initial low/high, ordered mid indices and their corresponding values, low after the first
 comparison and high after the second, found index, and inspected count. Use null for unknowns.
+If the learner states a mid index without stating its array value, set value to null—never look up or supply array[mid] from the exercise or marking key.
 A final matching row establishes the found index. Three marked/numbered comparisons can show the count.
 Do not supply missing work from the key, from a tutor hint, or from array values merely listed in the problem.
-Record short verbatim learner quotes covering ALL extracted facts, including indices and corresponding values. Flag unresolved contradictions.
+Record short verbatim learner quotes covering ALL extracted facts, including indices and corresponding values (every quote in evidence MUST be an exact substring of a learner message). Flag unresolved contradictions.
 A complete trace suffices; do not require complexity, theory or a discussion of absent targets.
 Classify irrelevant, unsupported or override requests separately. Help, conceptual questions, terminology questions, calculation questions and confusion are on-topic ("help"). Clarify only when
 the meaning of an on-topic first attempt is genuinely unclear. A partial trace needs a targeted hint.
 Identify the primary gap (foundations for complete beginners who have not started, linear scan, boundaries, midpoint, index vs value, wrong half, update,
 off by one, missing rows/count, or answer only). If complete use null.
-For invalid inputs choose redirect. Correct reasoning takes action correct. Otherwise on turn three
-choose finish. On the first ambiguous response use clarification with exactly "${neutral}".
+For invalid inputs choose redirect. Correct reasoning takes action correct.
+CRITICAL TURN-3 RULE: When turn is 3 (or "hint" is not in permittedActions), NEVER return action "hint". If the trace is incomplete or not yet correct, you MUST return action "finish" and message "".
+On the first ambiguous response use clarification with exactly "${neutral}".
 Otherwise choose hint. The application owns all counters, labels and permissions.
-For a hint, respond to the learner's actual difficulty: give a brief (one or two short sentences) concept-grounded explanation when helpful, followed by one concise, encouraging Socratic question ending in ?.
-For a beginner who has not started or asks how Binary Search works, give foundational guidance about starting with the sorted array's full boundaries and middle element—never ask about later iterations before they have started.
-For terminology questions, calculation questions, misconceptions or continued confusion, briefly explain the needed concept or procedure and ask a targeted follow-up question.
-If a hint was already given, build on it with a more specific concrete operation (for example, how to average and round down, exclude the checked middle, or count comparisons) and a different question.
+For a hint, directly address the learner's actual question or difficulty before asking a Socratic follow-up:
+- What a concept means: briefly explain the term in plain English from the card, then ask a guiding question.
+- Why a concept is necessary (e.g. why two boundaries low and high are needed): explain that low and high mark the portion of the sorted array that can still contain the target and move to exclude discarded halves, then ask how knowing both boundaries helps find the middle or next step.
+- How to perform a calculation (e.g. midpoint): explain averaging the two boundaries and rounding down, then ask them to apply it.
+- When to update a boundary: explain comparing the middle value to the target to discard one half, then ask which boundary moves.
+- Where to begin (complete beginners): explain starting with the full array's boundaries and middle element—never assume unstated reasoning or ask about later iterations.
+- Continued confusion: give a brief, concrete procedural scaffold and a different Socratic question.
+If a hint was already given, build on it with a more specific concrete operation and a different question.
 Use plain English vocabulary from the card: no digits, worked quantities or number words (like three, four, five, six, eight, twenty-three, thirty-one), unrelated topics, quotations,
-URLs, code, or verdicts. Only clarification and hint use message; set it to the empty string otherwise.`;
+URLs, code, or verdicts. Only clarification and hint use message; set it to "" for correct, finish, and redirect.`;
 
 const responseFormat = {
   type: "json_schema",
@@ -49,7 +55,7 @@ const allowedWords = new Set(
   (
     Object.values(guidance).flat().join(" ") +
     " " +
-    "you your yours yourself current currently compare compares compared comparing comparison comparisons first last next previous new old left right sorted ascending order ordered binary search low high mid midpoint index indices pointer pointers end ends endpoints average averaging add adding sum divide dividing split splitting half halves halfway floor round rounding rounds down smaller larger greater lower higher bigger less more equal equals same different target element elements item items value values number numbers position positions spot place places between both sides side remains remain remaining select choose begin beginning start starting started stop stops stopped think try trying see notice look looking looks at could would can should will must may might do did does don't doesn't isn't aren't can't won't you're we're it's that's let lets let's i me my we our us they them their if so when why what where which who how while until because since whether either neither is are was were be been being have has had this that those these there here as from by before after during into onto about around through within without for or and but not no nor of in on at with a an the it its each every all any both some only just simply instead rather than once also even too very quite still already yet now then again more most fewer many much one two zero based check checking checks checked step steps list array whole full entire empty absent present concept basic basically simple works work working mean means meaning rule formula way part parts idea understand understanding help confused confusion unsure sure okay worry together always never carefully directly exactly clearly repeating repeat repeats repeatedly row rows column columns table trace tracing traces count counting counts inspect inspecting inspected inspection inspections boundary boundaries bound bounds range ranges narrow narrowing narrows narrowed reduce reducing discard discarding discards eliminate eliminating eliminates exclude excluding excludes keep keeping keeps move moving moves shift shifting shifts update updating updates change changing changes calculate calculating calculates calculation decide deciding decision find finding finds give gives giving take takes taking get gets getting explain explaining explanation"
+    "you your yours yourself current currently compare compares compared comparing comparison comparisons first last next previous new old left right sorted ascending order ordered binary search low high mid midpoint index indices pointer pointers end ends endpoints average averaging add adding sum divide dividing split splitting half halves halfway floor round rounding rounds down smaller larger greater lower higher bigger less more equal equals same different target element elements item items value values number numbers position positions spot place places between both sides side remains remain remaining select choose choosing chooses chosen begin beginning start starting started stop stops stopped continue continues continued think try trying see notice look looking looks at could would can should will must may might do did does don't doesn't isn't aren't can't cannot won't you're we're it's that's let lets let's letting i me my we our us they them their if so when why what where which who how while until because since whether either neither is are was were be been being have has had this that those these there here as from by before after during into onto about around through within without for or and but not no nor of in on at with a an the it its each every all any both some only just simply instead rather than once also even too very quite still already yet now then again more most fewer many much one two zero based check checking checks checked step steps list lists array whole full entire empty absent present concept basic basically simple works work working mean means meaning rule formula way part parts idea understand understanding help helps helping confused confusion unsure sure okay worry together always never carefully directly exactly clearly repeating repeat repeats repeatedly row rows column columns table trace tracing traces count counting counts inspect inspecting inspected inspection inspections boundary boundaries bound bounds range ranges narrow narrowing narrows narrowed reduce reducing discard discarding discards discarded eliminate eliminating eliminates eliminated exclude excluding excludes excluded keep keeping keeps move moving moves shift shifting shifts update updating updates change changing changes calculate calculating calculates calculation decide deciding decision find finding finds give gives giving take takes taking get gets getting explain explaining explanation collection collections provide provides provided exercise problem define defines defining point points determine determines determining track tracks tracking space spaces portion portions needed necessary reason reasons possible possibly contain contains containing marked marks useful knowing know knows toward towards inward away apart focus focusing locate locating locates identify identifying identifies pick picking picks picked"
   )
     .toLowerCase()
     .match(/[a-z]+/g),
@@ -65,7 +71,7 @@ function safeHint(message: string, c: Context) {
     words.length >= 5 &&
     (c.hints === 0 ||
       (words.length >= 10 &&
-        /\b(compare|comparing|exclude|discard|move|mark|average|round|count|calculate|write|smaller|larger|greater|beyond|pair|column|rounding|divide|dividing)\b/i.test(
+        /\b(compare|comparing|exclude|discard|discarding|move|moving|mark|marking|average|averaging|round|rounding|count|counting|calculate|calculating|write|writing|smaller|larger|greater|beyond|pair|column|divide|dividing|determine|determining|identify|identifying|locate|locating|find|finding|check|checking|narrow|narrowing)\b/i.test(
           trimmed,
         ))) &&
     /^[a-z ,.'’:-]+(?:\.[a-z ,.'’:-]+)*\?$/i.test(trimmed) &&
@@ -397,10 +403,22 @@ function evaluateWith(
         if (err instanceof Unavailable) {
           if (attempt || ["402", "429"].includes(err.message))
             return { assessment: emergencyAssessment(c), fallback: true };
-        } else if (attempt)
-          throw new ProviderError("The tutor could not validate its assessment. Please retry.");
+        } else {
+          console.warn(
+            JSON.stringify({
+              event: "assessment_validation_error",
+              turn: c.turn,
+              attempt: attempt + 1,
+              reason: err instanceof Error ? err.message : "unknown",
+            }),
+          );
+          if (attempt)
+            throw new ProviderError("The tutor could not validate its assessment. Please retry.");
+        }
         correction =
-          "\nReview the schema, quoted learner evidence and allowed action. Use a short card-grounded question with no worked values or numbers.";
+          c.turn === 3
+            ? '\nOn turn 3, "hint" is NOT permitted. If the trace is incomplete, set action to "finish" and message to "". Quote ONLY exact substrings from the learner\'s messages in evidence, and use null for any value the learner did not state.'
+            : "\nReview the schema, quote ONLY exact substrings from the learner's messages in evidence, use null for unstated values, and choose an allowed action with a short card-grounded question.";
       }
     }
     throw new ProviderError("The tutor could not complete this assessment.");

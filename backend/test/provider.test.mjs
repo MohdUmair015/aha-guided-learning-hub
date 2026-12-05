@@ -267,3 +267,79 @@ test("fallback recognizes beginner confusion as foundational help, not off-topic
   assert.equal(r.assessment.action, "hint");
   assert.match(r.assessment.message, /sorted array/i);
 });
+
+test("permits conceptual why explanation for low and high boundaries", async () => {
+  const explanation =
+    "Low and high mark the portion of the array that could still contain the target. As the search continues, these boundaries move to exclude elements that cannot contain it. How could knowing both boundaries help you find the middle index?";
+  const r = await gatewayEvaluator("k", "m", async () =>
+    structured({
+      classification: "help",
+      evidence: ["why i need two indexes low and high"],
+      gap: "bounds",
+      action: "hint",
+      message: explanation,
+    }),
+  )({
+    ...context("why i need two indexes low and high"),
+    turn: 2,
+    hints: 1,
+    clarificationAllowed: false,
+    history: [
+      { role: "learner", content: "i have no idea thats why i came here to understand" },
+      { role: "tutor", action: "hint", content: "Which two indices mark the start and end?" },
+    ],
+  });
+  assert.equal(r.fallback, false);
+  assert.equal(r.assessment.message, explanation);
+});
+
+test("recovers when turn 3 mistakenly returns hint for partial reasoning", async () => {
+  for (const variation of [
+    "okay understood so my low = 0 and high = 8 and mid = 4 initially",
+    "low is 0, high is 8, mid is 4",
+    "start at 0 and 8, middle index 4",
+  ]) {
+    let calls = 0;
+    const evaluate = gatewayEvaluator("k", "m", async () => {
+      calls++;
+      if (calls === 1) {
+        return structured({
+          classification: "reasoning",
+          low: 0,
+          high: 8,
+          steps: [{ mid: 4, value: null }],
+          evidence: [variation],
+          gap: "half",
+          action: "hint",
+          message: "What is the middle value?",
+        });
+      }
+      return structured({
+        classification: "reasoning",
+        low: 0,
+        high: 8,
+        steps: [{ mid: 4, value: null }],
+        evidence: [variation],
+        gap: "half",
+        action: "finish",
+        message: "",
+      });
+    });
+    const r = await evaluate({
+      ...context(variation),
+      turn: 3,
+      hints: 2,
+      clarificationAllowed: false,
+      history: [
+        { role: "learner", content: "i have no idea thats why i came here to understand" },
+        { role: "tutor", action: "hint", content: "Which indices mark the start and end?" },
+        { role: "learner", content: "why i need two indexes low and high" },
+        { role: "tutor", action: "hint", content: "They mark the remaining range. What is mid?" },
+      ],
+    });
+    assert.equal(calls, 2);
+    assert.equal(r.fallback, false);
+    assert.equal(r.assessment.action, "finish");
+    assert.equal(r.assessment.steps[0].value, null);
+  }
+});

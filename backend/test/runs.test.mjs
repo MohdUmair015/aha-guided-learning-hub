@@ -231,3 +231,44 @@ test("beginner help request receives foundational guidance, never iterations hin
   assert.equal(r.messages.at(-1).content, guidance.foundations[0]);
   assert.notEqual(r.messages.at(-1).content, guidance.iterations[0]);
 });
+
+test("three-turn beginner to conceptual why to partial trace completes with Getting Started", async () => {
+  const t1 = "i have no idea thats why i came here to understand";
+  const t2 = "why i need two indexes low and high";
+  const t3 = "okay understood so my low = 0 and high = 8 and mid = 4 initially";
+  const s = setup(
+    {
+      classification: "help",
+      evidence: [t1],
+      gap: "foundations",
+      action: "hint",
+      message:
+        "Binary search checks the middle of a sorted array. Which indices mark the start and end?",
+    },
+    {
+      classification: "help",
+      evidence: [t2],
+      gap: "bounds",
+      action: "hint",
+      message:
+        "Low and high mark the remaining range. How does knowing both boundaries help find the middle index?",
+    },
+    {
+      classification: "reasoning",
+      low: 0,
+      high: 8,
+      steps: [{ mid: 4, value: null }],
+      evidence: [t3],
+      gap: "midpoint",
+      action: "finish",
+      message: "",
+    },
+  );
+  await s.send(t1);
+  await s.send(t2);
+  const r = await s.send(t3);
+  summary(r, "Getting Started");
+  assert.equal(r.turnsUsed, 3);
+  assert.equal(r.hintsUsed, 2);
+  assert.match(r.summary.explanation, /initial boundaries/i);
+});
