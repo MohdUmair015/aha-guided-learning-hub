@@ -5,8 +5,16 @@ export const understandingLabels = [
   "Developing",
   "Getting Started",
 ] as const;
-export type TutorAction =
-  "greeting" | "clarification" | "hint" | "redirect" | "correct" | "solution";
+const tutorActions = [
+  "greeting",
+  "clarification",
+  "hint",
+  "redirect",
+  "correct",
+  "solution",
+  "finish",
+] as const;
+export type TutorAction = (typeof tutorActions)[number];
 export interface ConversationMessage {
   id: string;
   role: "tutor" | "learner";
@@ -63,9 +71,7 @@ export const runSchema = z
         role: z.enum(["tutor", "learner"]),
         content: z.string(),
         fallback: z.boolean().optional(),
-        action: z
-          .enum(["greeting", "clarification", "hint", "redirect", "correct", "solution"])
-          .optional(),
+        action: z.enum(tutorActions).optional(),
       }),
     ),
     permittedActions: z.object({ submitAttempt: z.boolean(), showSolution: z.boolean() }),
@@ -114,12 +120,24 @@ export const runSchema = z
     if (run.solution && !run.solutionAuthorized) fail("Unauthorized solution data");
     let learnerTurns = 0;
     let clarifications = 0;
-    for (const message of run.messages) {
+    for (const [position, message] of run.messages.entries()) {
       if (message.role === "learner") learnerTurns++;
       if (message.action === "clarification") {
         clarifications++;
         if (learnerTurns !== 1) fail("Clarification is allowed only on the first turn");
       }
+      if (
+        message.action === "finish" &&
+        (message.role !== "tutor" ||
+          position !== run.messages.length - 1 ||
+          learnerTurns !== 3 ||
+          run.turnsUsed !== 3 ||
+          run.status !== "completed" ||
+          !run.solutionAuthorized ||
+          !run.solution ||
+          run.summary?.label !== "Getting Started")
+      )
+        fail("Finish requires the final tutor reply of an authorized three-turn completion");
       if (message.action === "solution" && !run.solutionAuthorized)
         fail("Unauthorized solution message");
     }
