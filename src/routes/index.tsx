@@ -30,7 +30,9 @@ export const Route = createFileRoute("/")({
 });
 function Index() {
   const [begun, setBegun] = useState(false);
-  const [assessmentInProgress, setAssessmentInProgress] = useState(false);
+  const [runInfo, setRunInfo] = useState<{ runId?: string | undefined; inProgress: boolean }>({
+    inProgress: false,
+  });
   const workspace = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (begun) workspace.current?.focus();
@@ -59,7 +61,7 @@ function Index() {
           Aha<span className="italic">!</span>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
-          <AskAhaPanel assessmentInProgress={assessmentInProgress} />
+          <AskAhaPanel runId={runInfo.runId} assessmentInProgress={runInfo.inProgress} />
           {(begun || Preview) && <ConceptCard />}
           <ThemeToggle />
         </div>
@@ -72,11 +74,7 @@ function Index() {
             aria-label="Binary Search learning workspace"
             className="py-4 sm:py-8"
           >
-            {Preview ? (
-              <Preview />
-            ) : (
-              <TutorWorkspace onAssessmentActiveChange={setAssessmentInProgress} />
-            )}
+            {Preview ? <Preview /> : <TutorWorkspace onRunChange={setRunInfo} />}
           </div>
         ) : (
           <section className="py-16 sm:py-24 max-w-xl mx-auto gentle-enter">

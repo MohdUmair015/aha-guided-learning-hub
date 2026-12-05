@@ -21,15 +21,16 @@ import { TraceBuilder } from "./trace-builder";
 import { emptyTrace, serializeTrace } from "./trace-draft";
 
 export function TutorWorkspace({
-  onAssessmentActiveChange,
+  onRunChange,
 }: {
-  onAssessmentActiveChange?: (active: boolean) => void;
+  onRunChange?: (info: { runId?: string | undefined; inProgress: boolean }) => void;
 } = {}) {
   const tutor = useTutor();
+  const runId = tutor.run?.runId;
   const inProgress = Boolean(tutor.run && tutor.run.status === "active" && tutor.run.turnsUsed > 0);
   useEffect(() => {
-    onAssessmentActiveChange?.(inProgress);
-  }, [inProgress, onAssessmentActiveChange]);
+    onRunChange?.({ runId, inProgress });
+  }, [runId, inProgress, onRunChange]);
   return <TutorWorkspaceView tutor={tutor} />;
 }
 export function TutorWorkspaceView({

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   Languages,
   LoaderCircle,
   MessageCircleQuestion,
@@ -32,10 +33,12 @@ const starterQuestions = [
 ];
 
 export function AskAhaPanel({
+  runId,
   assessmentInProgress = false,
   askFn = tutorApi.askAha,
   translateFn = tutorApi.translateText,
 }: {
+  runId?: string | undefined;
   assessmentInProgress?: boolean;
   askFn?: typeof tutorApi.askAha;
   translateFn?: typeof tutorApi.translateText;
@@ -45,16 +48,50 @@ export function AskAhaPanel({
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedRequest, setFailedRequest] = useState<{
+    history: { role: "learner" | "tutor"; content: string }[];
+    message: string;
+  } | null>(null);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [showingHindi, setShowingHindi] = useState<Record<string, boolean>>({});
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [translateErrors, setTranslateErrors] = useState<Record<string, string>>({});
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [messages, pending, error, open]);
+
+  async function executeAsk(
+    history: { role: "learner" | "tutor"; content: string }[],
+    message: string,
+  ) {
+    setError(null);
+    setPending(true);
+    try {
+      const res = await askFn({
+        ...(runId ? { runId } : {}),
+        history,
+        message,
+      });
+      setFailedRequest(null);
+      setMessages((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), role: "tutor", content: res.reply },
+      ]);
+    } catch (err) {
+      setFailedRequest({ history, message });
+      setError(
+        err instanceof Error ? err.message : "Aha! could not answer right now. Please try again.",
+      );
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function sendQuestion(questionText: string) {
     const text = questionText.trim();
     if (!text || pending || assessmentInProgress) return;
-    setError(null);
-    setPending(true);
     const learnerMsg: AskAhaMessage = {
       id: crypto.randomUUID(),
       role: "learner",
@@ -63,19 +100,12 @@ export function AskAhaPanel({
     const nextHistory = messages.slice(-10).map((m) => ({ role: m.role, content: m.content }));
     setMessages((prev) => [...prev, learnerMsg]);
     if (questionText === draft) setDraft("");
-    try {
-      const res = await askFn({ history: nextHistory, message: text });
-      setMessages((prev) => [
-        ...prev,
-        { id: crypto.randomUUID(), role: "tutor", content: res.reply },
-      ]);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Aha! could not answer right now. Please try again.",
-      );
-    } finally {
-      setPending(false);
-    }
+    await executeAsk(nextHistory, text);
+  }
+
+  async function retryLastQuestion() {
+    if (!failedRequest || pending || assessmentInProgress) return;
+    await executeAsk(failedRequest.history, failedRequest.message);
   }
 
   async function toggleHindi(message: AskAhaMessage) {
@@ -111,6 +141,7 @@ export function AskAhaPanel({
   function clearConversation() {
     setMessages([]);
     setError(null);
+    setFailedRequest(null);
     setTranslations({});
     setShowingHindi({});
     setTranslateErrors({});
@@ -128,7 +159,7 @@ export function AskAhaPanel({
         side="right"
         className="w-full sm:max-w-md h-full flex flex-col p-0 gap-0 bg-card text-foreground"
       >
-        <SheetHeader className="px-5 py-4 border-b pr-12">
+        <SheetHeader className="px-5 py-4 border-b pr-12 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="size-8 rounded-full flex items-center justify-center bg-sage text-primary">
@@ -158,10 +189,11 @@ export function AskAhaPanel({
         </SheetHeader>
 
         <div
+          ref={logRef}
           role="log"
           aria-label="Ask Aha! conversation"
           aria-live="polite"
-          className="flex-1 overflow-y-auto px-5 py-4 space-y-4"
+          className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4"
         >
           {messages.length === 0 ? (
             <div className="space-y-3">
@@ -237,14 +269,29 @@ export function AskAhaPanel({
             </p>
           )}
           {error && (
-            <p role="alert" className="text-xs text-warning border rounded-md p-2.5 bg-background">
-              {error}
-            </p>
+            <div role="alert" className="border rounded-md p-3 bg-background space-y-2">
+              <div className="flex gap-2 items-start">
+                <AlertCircle className="size-4 shrink-0 mt-0.5 text-warning" aria-hidden="true" />
+                <p className="text-xs leading-5">{error}</p>
+              </div>
+              {failedRequest && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={pending || assessmentInProgress}
+                  onClick={() => void retryLastQuestion()}
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  Retry
+                </Button>
+              )}
+            </div>
           )}
         </div>
 
         <form
-          className="border-t p-4 space-y-3"
+          className="border-t p-4 space-y-3 shrink-0"
           onSubmit={(e) => {
             e.preventDefault();
             void sendQuestion(draft);

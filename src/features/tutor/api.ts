@@ -29,6 +29,13 @@ async function request(path: string, method: "GET" | "POST", body?: unknown): Pr
       headers: { "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    if (response.status === 409) {
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      throw new TutorApiError(
+        data?.error || "This action is not available while the run is busy or complete.",
+        "response",
+      );
+    }
     if (response.status === 410)
       throw new TutorApiError(
         "This temporary run has expired. Start a new run to continue.",
@@ -39,21 +46,35 @@ async function request(path: string, method: "GET" | "POST", body?: unknown): Pr
         "The tutor is handling several requests. Please retry in a minute.",
         "response",
       );
-    if (response.status === 502)
+    if (response.status === 502) {
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
       throw new TutorApiError(
-        "The tutor could not assess this response. Your turn is saved for a retry.",
+        data?.error || "The tutor could not assess this response. Your turn is saved for a retry.",
         "response",
       );
+    }
     if (!response.ok)
       throw new TutorApiError(
         "We couldn’t reach your tutor. Your response is still here. Please try again.",
         "response",
       );
-    return await response.json();
+    try {
+      return await response.json();
+    } catch {
+      throw new TutorApiError(
+        "The tutor returned an unreadable response. Please try again.",
+        "response",
+      );
+    }
   } catch (error) {
     if (error instanceof TutorApiError) throw error;
+    if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
+      throw new TutorApiError(
+        "The request timed out while waiting for your tutor. Your response is still here. Please try again.",
+        "connection",
+      );
     throw new TutorApiError(
-      "The connection took a little longer than expected. Your response is still here. Please try again.",
+      "Could not reach the tutor service. Please check your connection and try again.",
       "connection",
     );
   } finally {

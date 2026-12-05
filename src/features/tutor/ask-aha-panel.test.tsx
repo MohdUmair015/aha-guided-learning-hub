@@ -51,4 +51,28 @@ describe("AskAhaPanel", () => {
     expect(screen.getByLabelText("Ask a Binary Search question")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
+
+  it("retries a failed question without duplicating the learner message and passes runId", async () => {
+    let calls = 0;
+    const askFn = vi.fn(async ({ runId, message }) => {
+      calls++;
+      if (calls === 1) throw new Error("Could not reach the tutor service.");
+      return { reply: `Run ${runId}: ${message}` };
+    });
+
+    render(<AskAhaPanel runId="run-123" askFn={askFn} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ask Aha!" }));
+    fireEvent.change(screen.getByLabelText("Ask a Binary Search question"), {
+      target: { value: "hii" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("Could not reach the tutor service.")).toBeVisible();
+    expect(screen.getAllByText("hii")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Run run-123: hii")).toBeVisible();
+    expect(screen.getAllByText("hii")).toHaveLength(1);
+    expect(askFn).toHaveBeenCalledTimes(2);
+  });
 });
